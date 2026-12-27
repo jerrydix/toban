@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:week_of_year/date_week_extensions.dart';
 
 import 'package:chores/views/overview.dart';
 
@@ -23,20 +24,32 @@ void main() {
     });
   });
 
-  group('currentWeekRow', () {
-    test('normally highlights the ISO week number', () {
-      expect(currentWeekRow(DateTime(2026, 6, 15), 53), 25);
+  group('isoWeekYear', () {
+    test('is the calendar year for most of the year', () {
+      expect(isoWeekYear(DateTime(2026, 6, 15)), 2026);
+      expect(isoWeekYear(DateTime(2026, 1, 1)), 2026);
+      expect(isoWeekYear(DateTime(2026, 12, 31)), 2026);
     });
 
-    test('late December wrapping to week 1 highlights the last row', () {
-      // 29 Dec 2025 already belongs to ISO week 1 of 2026, so the row to
-      // highlight is the last one of the 2025 table rather than row 1.
-      final lateDecember = DateTime(2025, 12, 29);
-      expect(currentWeekRow(lateDecember, 52), 52);
+    test('late December in week 1 belongs to the next year', () {
+      expect(isoWeekYear(DateTime(2025, 12, 28)), 2025);
+      expect(isoWeekYear(DateTime(2025, 12, 29)), 2026);
     });
 
-    test('early January week 1 highlights row 1', () {
-      expect(currentWeekRow(DateTime(2026, 1, 2), 53), 1);
+    test('early January in week 52 or 53 belongs to the previous year', () {
+      expect(isoWeekYear(DateTime(2027, 1, 1)), 2026); // week 53
+      expect(isoWeekYear(DateTime(2027, 1, 3)), 2026);
+      expect(isoWeekYear(DateTime(2027, 1, 4)), 2027);
+      expect(isoWeekYear(DateTime(2023, 1, 1)), 2022); // week 52
+    });
+
+    test('the table always has a row for the current week', () {
+      for (var day = DateTime(2020);
+          day.year < 2035;
+          day = DateTime(day.year, day.month, day.day + 1)) {
+        expect(day.weekOfYear, inInclusiveRange(1, weeksInYear(isoWeekYear(day))),
+            reason: '$day');
+      }
     });
   });
 }

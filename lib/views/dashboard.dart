@@ -11,11 +11,21 @@ class Dashboard extends StatefulWidget {
 
 class _DashboardState extends State<Dashboard> {
   final MemberManager _manager = MemberManager.instance;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _manager.dataFuture = _manager.fetchWGData();
+    // Phones keep the app in memory for days. Without this it reopens on a
+    // Monday still showing last week's roles and ticks.
+    _lifecycle = AppLifecycleListener(onResume: _manager.reload);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override

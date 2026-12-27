@@ -1,4 +1,3 @@
-import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:chores/member_manager.dart';
 import 'package:chores/data/providers/authentication_provider.dart';
 import 'package:chores/utils/notification_list.dart';
@@ -8,12 +7,13 @@ import 'package:chores/views/role_task_settings.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:settings_ui/settings_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../main.dart';
 import '../data/wg_repository.dart';
+import '../utils/app_version.dart';
+import '../utils/busy.dart';
 
 class Settings extends StatefulWidget {
   const Settings({super.key});
@@ -23,6 +23,15 @@ class Settings extends StatefulWidget {
 }
 
 enum Intervals { onceBegin, onceMiddle, onceEnd, twice, every }
+
+/// The weekdays (1 = Monday … 7 = Sunday) a reminder schedule fires on.
+List<int> reminderWeekdays(Intervals interval) => switch (interval) {
+      Intervals.onceBegin => const [1],
+      Intervals.onceMiddle => const [3],
+      Intervals.onceEnd => const [6],
+      Intervals.twice => const [2, 5],
+      Intervals.every => const [1, 2, 3, 4, 5, 6, 7],
+    };
 
 enum Themes { system, light, dark }
 
@@ -157,24 +166,14 @@ class _SettingsState extends State<Settings> {
   }
 
   void switchCurrentLanguageValue() {
-    if (UserPreferences.getLanguage() == -1) {
-      if (Intl.getCurrentLocale() == "en") {
-        UserPreferences.setLanguage(0);
-      }
-      if (Intl.getCurrentLocale() == "de") {
-        UserPreferences.setLanguage(1);
-      }
-      if (Intl.getCurrentLocale() == "ru") {
-        UserPreferences.setLanguage(2);
-      }
-      if (Intl.getCurrentLocale() == "zh") {
-        UserPreferences.setLanguage(3);
-      }
-      if (Intl.getCurrentLocale() == "el") {
-        UserPreferences.setLanguage(4);
-      }
+    // Until a language is picked the app follows the system. Show which one
+    // that turned out to be, without saving it as if it had been chosen.
+    int language = UserPreferences.getLanguage();
+    if (language == -1) {
+      final current = Localizations.localeOf(context).languageCode;
+      language = Languages.values.indexWhere((l) => l.name == current);
     }
-    switch (UserPreferences.getLanguage()) {
+    switch (language) {
       case 0:
         {
           currentLanguage = currentLanguageValue = const Text('English');
@@ -292,8 +291,6 @@ class _SettingsState extends State<Settings> {
                 ),
                 TextButton(
                     onPressed: () async {
-                      final titleStr = AppLocalizations.of(context)!.n_title;
-                      final bodyStr = AppLocalizations.of(context)!.n_text;
                       switch (_character) {
                         case Intervals.onceBegin:
                           {
@@ -323,21 +320,7 @@ class _SettingsState extends State<Settings> {
                         case null:
                           throw Exception("Interval is null");
                       }
-                      if (currentNotificationValue! && currentActiveValue!) {
-                        await AwesomeNotifications().cancelAllSchedules().then((_) async {
-                          if (UserPreferences.getNotificationsBool()) {
-                            List<int> weekdays = getNotificationWeekday(_character!);
-                            for (int weekday in weekdays) {
-                              await NotificationService.scheduleChoresNotification(
-                                  id: 0,
-                                  title: titleStr,
-                                  body: bodyStr,
-                                  weekday: weekday
-                              );
-                            }
-                          }
-                        });
-                      }
+                      await _syncReminders();
                       if (!context.mounted) return;
                       this.setState(() {
                         currentIntervalValue = currentInterval;
@@ -380,7 +363,7 @@ class _SettingsState extends State<Settings> {
             height: 55,
           ),
           applicationName: 'Chores',
-          applicationVersion: '2.0.0',
+          applicationVersion: kAppVersion,
           children: <Widget>[
             RichText(
               text: TextSpan(
@@ -703,63 +686,49 @@ class _SettingsState extends State<Settings> {
                 child: Text(AppLocalizations.of(context)!.cancel)),
             TextButton(
                 onPressed: () async {
+                  final manager = MemberManager.instance;
+                  final uid = FirebaseAuth.instance.currentUser?.uid;
+                  if (uid == null) return;
 
-                  showDialog(
-                    barrierDismissible: false,
-                    context: context,
-                    builder: (context) {
-                      return const Center(
-                        child: CircularProgressIndicator(),
-                      );
-                    },
-                  );
-
-                  MemberManager manager = MemberManager.instance;
-                  final uid = manager.user?.uid;
-                  if (uid != null) {
-                    // One transaction removes the member doc, frees its slot
-                    // and — when nobody is left — deletes the members
-                    // subcollection along with the WG itself.
-                    await WgRepository.leave(
-                        wgID: manager.currentWgID, uid: uid);
+                  final navigator = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  final failed = AppLocalizations.of(context)!.something_wrong;
+                  try {
+                    await runWithSpinner(
+                        context,
+                        () => WgRepository.leave(
+                            wgID: manager.currentWgID, uid: uid));
+                  } catch (e) {
+                    debugPrint('Leaving the WG failed: $e');
+                    messenger.showSnackBar(SnackBar(content: Text(failed)));
+                    return;
                   }
 
                   // Drop every cached field so the next fetch reloads cleanly.
                   manager.reset();
-
-                  if (!context.mounted) return;
-                  // Wrapper watches users/{uid}: clearing the WG id there
-                  // routes back to WGSelection without a push.
-                  Navigator.pop(context);
+                  // Close the dialog and the settings: Wrapper, underneath,
+                  // has already switched to WGSelection.
+                  navigator.popUntil((route) => route.isFirst);
                 },
                 child: Text(AppLocalizations.of(context)!.confirm)),
           ],
         );
       });
 
-  List<int> getNotificationWeekday(Intervals interval) {
-    List<int> weekdays = [];
-    switch (interval) {
-      case Intervals.onceBegin:
-        weekdays.add(1);
-        break;
-      case Intervals.onceMiddle:
-        weekdays.add(3);
-        break;
-      case Intervals.onceEnd:
-        weekdays.add(6);
-        break;
-      case Intervals.twice:
-        weekdays.add(2);
-        weekdays.add(5);
-        break;
-      case Intervals.every:
-        for (int i = 1; i < 7; i++) {
-          weekdays.add(i);
-        }
-        break;
-    }
-    return weekdays;
+  /// Brings the scheduled reminders in line with the saved settings.
+  Future<void> _syncReminders() {
+    final loc = AppLocalizations.of(context)!;
+    final wanted = UserPreferences.getNotificationsBool() &&
+        MemberManager.instance.active;
+    // Read back from the preferences: _character also changes while the
+    // schedule dialog is open and keeps that value when it is dismissed.
+    final interval =
+        Intervals.values[UserPreferences.getNotificationInterval()];
+    return NotificationService.replaceReminders(
+      weekdays: wanted ? reminderWeekdays(interval) : const [],
+      title: loc.n_title,
+      body: loc.n_text,
+    );
   }
 
   Future<void> openAlgorithmDialog() async {
@@ -845,6 +814,7 @@ class _SettingsState extends State<Settings> {
   Future<void> openRoleTaskSettings() async {
     Route route = MaterialPageRoute(builder: (context) => RoleTaskSettings());
     await Navigator.push(context, route);
+    if (!mounted) return;
     setState(() {});
   }
 
@@ -883,24 +853,9 @@ class _SettingsState extends State<Settings> {
                 leading: currentActiveIcon,
                 title: Text(AppLocalizations.of(context)!.active),
                 onToggle: (bool value) async {
-                  final titleStr = AppLocalizations.of(context)!.n_title;
-                  final bodyStr = AppLocalizations.of(context)!.n_text;
                   await MemberManager.instance.updateActive(value);
-                  if (value && currentNotificationValue!) {
-                    await AwesomeNotifications().cancelAllSchedules().then((_) async {
-                      List<int> weekdays = getNotificationWeekday(_character!);
-                      for (int weekday in weekdays) {
-                        await NotificationService.scheduleChoresNotification(
-                            id: 0,
-                            title: titleStr,
-                            body: bodyStr,
-                            weekday: weekday
-                        );
-                      }
-                    });
-                  } else {
-                    await AwesomeNotifications().cancelAllSchedules();
-                  }
+                  if (!mounted) return;
+                  await _syncReminders();
                   if (!context.mounted) return;
                   setState(() {
                     currentActiveValue = value;
@@ -933,23 +888,11 @@ class _SettingsState extends State<Settings> {
                 leading: currentNotificationStatus,
                 title: Text(AppLocalizations.of(context)!.notEnable),
                 onToggle: (bool value) async {
-                  final titleStr = AppLocalizations.of(context)!.n_title;
-                  final bodyStr = AppLocalizations.of(context)!.n_text;
-                  if (value && currentActiveValue!) {
-                    await AwesomeNotifications().cancelAllSchedules().then((_) async {
-                      List<int> weekdays = getNotificationWeekday(_character!);
-                      for (int weekday in weekdays) {
-                        await NotificationService.scheduleChoresNotification(
-                            id: 0,
-                            title: titleStr,
-                            body: bodyStr,
-                            weekday: weekday
-                        );
-                      }
-                    });
-                  } else {
-                    await AwesomeNotifications().cancelAllSchedules();
-                  }
+                  // Saved first, so leaving the page early cannot make the
+                  // switch disagree with what is actually scheduled.
+                  await UserPreferences.setNotificationsBool(value);
+                  if (!mounted) return;
+                  await _syncReminders();
                   if (!context.mounted) return;
                   setState(() {
                     currentNotificationValue = value;
@@ -961,7 +904,6 @@ class _SettingsState extends State<Settings> {
                           const Icon(Icons.notifications_off);
                     }
                   });
-                  UserPreferences.setNotificationsBool(value);
                 },
               ),
               SettingsTile.navigation(

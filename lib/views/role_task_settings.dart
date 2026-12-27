@@ -6,14 +6,22 @@ import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:chores/member_manager.dart';
 
+import '../data/wg_repository.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/task_state.dart';
 
 class TaskItem {
   final String id;
   IconData? iconData;
   String label;
 
-  TaskItem(this.label, this.iconData) : id = const Uuid().v4();
+  /// The name this chore has in Firestore. Differs from [label] between a
+  /// rename and the save, which is how the save finds the chore's tick.
+  String savedLabel;
+
+  TaskItem(this.label, this.iconData)
+      : id = const Uuid().v4(),
+        savedLabel = label;
 }
 
 class TaskList {
@@ -23,14 +31,28 @@ class TaskList {
   final List<TaskItem> items;
   bool isExpanded;
 
+  /// The name this role has in Firestore, see [TaskItem.savedLabel].
+  String savedTitle;
+
   TaskList({
     required this.title,
     this.iconData,
     List<TaskItem>? items,
     this.isExpanded = true,
   })  : id = const Uuid().v4(),
+        savedTitle = title,
         items = items ?? [];
 }
+
+/// The ticks to store for [lists], taking over the state every role and chore
+/// has in [current] — including those renamed since the last save.
+TaskTicks carryOverTicks(List<TaskList> lists, TaskTicks current) => {
+      for (final role in lists)
+        role.title: {
+          for (final task in role.items)
+            task.label: current[role.savedTitle]?[task.savedLabel] ?? false,
+        },
+    };
 
 class RoleTaskSettings extends StatefulWidget {
   const RoleTaskSettings({super.key});
@@ -42,7 +64,11 @@ class RoleTaskSettings extends StatefulWidget {
 class _RoleTaskSettingsState extends State<RoleTaskSettings> {
   final List<TaskList> lists = [];
   bool _loading = true;
+  bool _loadFailed = false;
   Timer? _saveDebounce;
+  // Saves run one after another: each one starts from the names the previous
+  // one stored.
+  Future<void> _saving = Future.value();
 
   @override
   void initState() {
@@ -58,11 +84,25 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
       return;
     }
 
-    final doc = await FirebaseFirestore.instance
-        .collection("wgs")
-        .doc(wgID)
-        .get();
-    final data = doc.data();
+    final Map<String, dynamic>? data;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection("wgs")
+          .doc(wgID)
+          .get();
+      data = doc.data();
+    } catch (e) {
+      debugPrint('Loading roles failed: $e');
+      if (!mounted) return;
+      // Not an empty list: adding a role to that would overwrite the real
+      // setup with just the new one.
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+      return;
+    }
+    if (!mounted) return;
     final rawConfig = data?["rolesConfig"];
 
     final loaded = <TaskList>[];
@@ -105,7 +145,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 400), () {
       _saveDebounce = null;
-      _writeToFirestore();
+      _queueWrite();
     });
   }
 
@@ -114,10 +154,12 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
     // Leaving the screen must not drop an edit that is still pending.
     if (_saveDebounce?.isActive ?? false) {
       _saveDebounce!.cancel();
-      _writeToFirestore();
+      _queueWrite();
     }
     super.dispose();
   }
+
+  void _queueWrite() => _saving = _saving.then((_) => _writeToFirestore());
 
   Future<void> _writeToFirestore() async {
     final manager = MemberManager.instance;
@@ -135,31 +177,55 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
               }).toList(),
         }).toList();
 
-    // Rebuild tasks completion map: keep existing values, add new entries as false
-    final existingTasks = Map<String, Map<String, bool>>.from(
-      manager.tasks.map((k, v) => MapEntry(k, Map<String, bool>.from(v))),
-    );
-    final updatedTasks = <String, Map<String, bool>>{};
-    for (final role in lists) {
-      final existing = existingTasks[role.title] ?? {};
-      updatedTasks[role.title] = {
-        for (final task in role.items)
-          task.label: existing[task.label] ?? false,
-      };
-    }
+    // What this save stores, noted now because the user can go on renaming
+    // while it is under way.
+    final savedNames = [
+      for (final role in lists)
+        (
+          role: role,
+          title: role.title,
+          tasks: [for (final task in role.items) (task: task, label: task.label)],
+        ),
+    ];
+    // Built up front for the same reason: the transaction may run late, or
+    // more than once.
+    final snapshot = [
+      for (final role in lists)
+        TaskList(
+          title: role.title,
+          items: [
+            for (final task in role.items)
+              TaskItem(task.label, null)..savedLabel = task.savedLabel,
+          ],
+        )..savedTitle = role.savedTitle,
+    ];
 
     try {
-      await FirebaseFirestore.instance.collection("wgs").doc(wgID).update({
-        "rolesConfig": rolesConfig,
-        "tasks": updatedTasks,
-      });
+      try {
+        await WgRepository.saveRoles(
+          wgID: wgID,
+          rolesConfig: rolesConfig,
+          mergeTicks: (current) => carryOverTicks(snapshot, current),
+        );
+      } on FirebaseException catch (e) {
+        if (e.code != 'unavailable') rethrow;
+        // Offline a transaction cannot run, but a plain update is queued and
+        // sent later. Not awaited, since it only completes once back online.
+        FirebaseFirestore.instance.collection("wgs").doc(wgID).update({
+          "rolesConfig": rolesConfig,
+          "tasks": carryOverTicks(snapshot, manager.tasks),
+        }).catchError((Object e) => debugPrint('Saving roles failed: $e'));
+      }
+      for (final saved in savedNames) {
+        saved.role.savedTitle = saved.title;
+        for (final item in saved.tasks) {
+          item.task.savedLabel = item.label;
+        }
+      }
 
       // Re-fetch so all manager fields (taskIcons, roleIcons, primaryRoles,
       // etc.) are consistent before listeners rebuild their UI.
-      final fut = manager.fetchWGData();
-      manager.dataFuture = fut;
-      await fut;
-      manager.refresh();
+      await manager.reload();
     } catch (e) {
       // This runs from a debounce timer and from dispose(), where there is no
       // caller left to receive the error — log rather than raise an
@@ -189,12 +255,33 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+    final loc = AppLocalizations.of(context)!;
+    if (_loading || _loadFailed) {
+      return Scaffold(
+        // Keeps the back button: iOS has no other way out of this page.
+        appBar: AppBar(title: Text(loc.role_task_settings)),
+        body: Center(
+          child: _loading
+              ? const CircularProgressIndicator()
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(loc.something_wrong),
+                    IconButton(
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () {
+                        setState(() {
+                          _loading = true;
+                          _loadFailed = false;
+                        });
+                        _loadFromFirestore();
+                      },
+                    ),
+                  ],
+                ),
+        ),
       );
     }
-    final loc = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(loc.role_task_settings)),
       body: lists.isEmpty
@@ -324,7 +411,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     setState(() => lists.removeAt(roleIndex));
     _saveToFirestore();
   }
@@ -368,7 +455,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
                     ctx,
                     title: loc.pick_role_icon,
                   );
-                  setDialog(() => pickedIcon = picked);
+                  if (picked != null) setDialog(() => pickedIcon = picked);
                 },
               ),
             ],
@@ -395,7 +482,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
       context,
       title: AppLocalizations.of(context)!.pick_role_icon,
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => lists[listIndex].iconData = picked);
       _saveToFirestore();
     }
@@ -413,15 +500,6 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
       if (_roleExists(name, exceptIndex: roleIndex)) {
         _showSnack(loc.role_exists);
         return;
-      }
-      final oldTitle = role.title;
-      // Carry the completion states over to the new role key so a rename
-      // doesn't reset every chore's checkmark for the week.
-      if (name != oldTitle) {
-        final oldMap = MemberManager.instance.tasks[oldTitle];
-        if (oldMap != null) {
-          MemberManager.instance.tasks[name] = Map<String, bool>.from(oldMap);
-        }
       }
       setState(() {
         role.title = name;
@@ -487,15 +565,6 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
       if (_choreExists(roleIndex, name, exceptTaskIndex: taskIndex)) {
         _showSnack(loc.chore_exists);
         return;
-      }
-      final roleTitle = lists[roleIndex].title;
-      final oldLabel = task.label;
-      // Preserve this chore's completion state across a rename.
-      if (name != oldLabel) {
-        final wasDone = MemberManager.instance.tasks[roleTitle]?[oldLabel];
-        if (wasDone != null) {
-          (MemberManager.instance.tasks[roleTitle] ??= {})[name] = wasDone;
-        }
       }
       setState(() {
         task.label = name;
@@ -837,7 +906,7 @@ class _ChoreInputRow extends StatelessWidget {
   final TextEditingController controller;
   final IconData? iconData;
   final ValueChanged<String> onChanged;
-  final ValueChanged<IconData?> onIconPicked;
+  final ValueChanged<IconData> onIconPicked;
   final ValueChanged<String>? onSubmitted;
   final bool autofocus;
 
@@ -871,7 +940,8 @@ class _ChoreInputRow extends StatelessWidget {
               context,
               title: AppLocalizations.of(context)!.pick_icon,
             );
-            onIconPicked(picked);
+            // null means the picker was closed; keep the icon as it was.
+            if (picked != null) onIconPicked(picked);
           },
         ),
       ],

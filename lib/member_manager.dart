@@ -1,9 +1,12 @@
+import 'dart:math';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:week_of_year/date_week_extensions.dart';
 import 'data/user_repository.dart';
 import 'utils/chore_assigner.dart';
+import 'utils/task_state.dart';
 
 /// Thrown when the WG a user still points at no longer exists.
 class WgMissingException implements Exception {
@@ -26,7 +29,8 @@ class MemberManager with ChangeNotifier {
   String wgName = "-1";
   String username = "-1";
   int primaryIndex = -1;
-  Map<String, Map<String, bool>> tasks = {};
+  // role → task → done, in the order set up in rolesConfig
+  TaskTicks tasks = {};
   // role → task → icon (loaded from rolesConfig)
   Map<String, Map<String, IconData?>> taskIcons = {};
   // role → role icon (loaded from rolesConfig)
@@ -42,7 +46,10 @@ class MemberManager with ChangeNotifier {
   bool active = true;
   int noRepeatWindow = 1;
   AssignmentAlgorithm algorithm = AssignmentAlgorithm.rotating;
-  RoleAssigner? choreAssigner;
+
+  // Bumped by every reset, so a fetch that was still running when the user
+  // signed out or left can tell that its result is no longer wanted.
+  int _epoch = 0;
 
   MemberManager._internal();
 
@@ -52,6 +59,7 @@ class MemberManager with ChangeNotifier {
   /// account to sign in on the device keeps [currentWgID] from the previous
   /// one and loads that user's WG instead of its own.
   void reset() {
+    _epoch++;
     user = null;
     userID = null;
     currentWgID = "-1";
@@ -71,7 +79,31 @@ class MemberManager with ChangeNotifier {
     active = true;
     noRepeatWindow = 1;
     algorithm = AssignmentAlgorithm.rotating;
-    choreAssigner = null;
+    notifyListeners();
+  }
+
+  /// Follows the WG that `users/{uid}` points at, dropping everything cached
+  /// from the previous one. Without this, leaving or switching WG on another
+  /// device would leave this one loading the old household.
+  void useWg(String? wgID) {
+    final next = wgID ?? "-1";
+    if (next == currentWgID) return;
+    if (currentWgID != "-1" || memberCount != -1) reset();
+    currentWgID = next;
+  }
+
+  /// Re-fetches everything and tells every open screen about it.
+  ///
+  /// Errors stay available through [dataFuture] for the first load; later on
+  /// the screens keep showing the data they already have.
+  Future<void> reload() async {
+    final fetch = fetchWGData();
+    dataFuture = fetch;
+    try {
+      await fetch;
+    } catch (e) {
+      debugPrint("Refreshing the WG failed: $e");
+    }
     notifyListeners();
   }
 
@@ -89,37 +121,43 @@ class MemberManager with ChangeNotifier {
       user = FirebaseAuth.instance.currentUser;
     }
     userID = uid;
+    final epoch = _epoch;
 
     if (currentWgID == "-1") {
-      final wgID = await UserRepository.fetchWgId(uid);
-      if (wgID == null) {
+      final fetchedID = await UserRepository.fetchWgId(uid);
+      if (epoch != _epoch) return;
+      if (fetchedID == null) {
         // No WG yet (or the user just left one) — nothing to load.
         memberCount = -1;
         return;
       }
-      currentWgID = wgID;
+      currentWgID = fetchedID;
     }
+    final wgID = currentWgID;
 
     // Fetch WG doc and members subcollection in parallel
-    final wgFuture = db.collection("wgs").doc(currentWgID).get();
+    final wgFuture = db.collection("wgs").doc(wgID).get();
     final membersFuture = db
         .collection("wgs")
-        .doc(currentWgID)
+        .doc(wgID)
         .collection("members")
         .orderBy("memberID")
         .get();
+    // Awaited further down. Until then a failure has no listener and would be
+    // reported as an unhandled exception on top of the one thrown there.
+    membersFuture.ignore();
 
     final wgDoc = await wgFuture;
+    if (epoch != _epoch) return;
     final wgData = wgDoc.data();
     if (wgData == null) {
       // The WG was deleted (e.g. the last other member left). Detach the user
       // from it rather than null-crashing on every later read.
-      final staleID = currentWgID;
-      currentWgID = "-1";
+      reset();
       await UserRepository.clearWgId(uid);
-      throw WgMissingException(staleID);
+      throw WgMissingException(wgID);
     }
-    wgCW = wgData["cw"] as int;
+    wgCW = (wgData["cw"] as num?)?.toInt() ?? -1;
     wgName = wgData["name"] as String;
     noRepeatWindow = (wgData["noRepeatWindow"] as int?) ?? 1;
     algorithm =
@@ -155,22 +193,7 @@ class MemberManager with ChangeNotifier {
     taskIcons = iconMaps;
     roleIcons = roleIconMap;
 
-    // Parse tasks completion map from Firestore
-    Map<String, Map<String, bool>> taskMaps = {};
-    final rawTasks = wgData["tasks"];
-    if (rawTasks is Map) {
-      for (final roleEntry in rawTasks.entries) {
-        final roleKey = roleEntry.key as String;
-        final roleValue = roleEntry.value;
-        if (roleValue is Map) {
-          taskMaps[roleKey] = {};
-          for (final taskEntry in roleValue.entries) {
-            taskMaps[roleKey]![taskEntry.key as String] =
-                taskEntry.value as bool? ?? false;
-          }
-        }
-      }
-    }
+    TaskTicks ticks = parseTaskTicks(wgData["tasks"]);
 
     // Reset task completion if a new week has started. Every member's app
     // reaches this independently, so the check and the write have to happen
@@ -178,14 +201,16 @@ class MemberManager with ChangeNotifier {
     // another member already made in the new week.
     final currentWeek = DateTime.now().weekOfYear;
     if (wgCW != currentWeek) {
-      taskMaps = await _resetTasksForNewWeek(currentWeek, taskMaps);
+      ticks = await _resetTasksForNewWeek(wgID, currentWeek, ticks);
+      if (epoch != _epoch) return;
       wgCW = currentWeek;
     }
 
-    tasks = taskMaps;
-
     // Await the members fetch that was started in parallel with the WG doc fetch
     final membersSnapshot = await membersFuture;
+    if (epoch != _epoch) return;
+
+    tasks = orderTicksByConfig(rawConfig, ticks);
 
     members = [];
     memberUids = [];
@@ -221,40 +246,24 @@ class MemberManager with ChangeNotifier {
   ///
   /// Returns the task map that ended up in Firestore — which may be another
   /// client's reset rather than ours if they got there first.
-  Future<Map<String, Map<String, bool>>> _resetTasksForNewWeek(
+  Future<TaskTicks> _resetTasksForNewWeek(
+    String wgID,
     int currentWeek,
-    Map<String, Map<String, bool>> fallback,
+    TaskTicks fallback,
   ) async {
-    final ref = db.collection("wgs").doc(currentWgID);
+    final ref = db.collection("wgs").doc(wgID);
     try {
       return await db.runTransaction((tx) async {
         final snap = await tx.get(ref);
         final data = snap.data();
         if (data == null) return fallback;
-        if ((data["cw"] as int?) == currentWeek) {
-          // Another member already rolled the week over; keep their state.
-          final raw = data["tasks"];
-          if (raw is! Map) return fallback;
-          return {
-            for (final role in raw.entries)
-              role.key as String: {
-                if (role.value is Map)
-                  for (final task in (role.value as Map).entries)
-                    task.key as String: task.value as bool? ?? false,
-              },
-          };
-        }
-        final raw = data["tasks"];
-        final cleared = <String, Map<String, bool>>{};
-        if (raw is Map) {
-          for (final role in raw.entries) {
-            final value = role.value;
-            cleared[role.key as String] = {
-              if (value is Map)
-                for (final task in value.keys) task as String: false,
-            };
-          }
-        }
+        final current = parseTaskTicks(data["tasks"]);
+        // Another member already rolled the week over; keep their state.
+        if (data["cw"] == currentWeek) return current;
+        final cleared = {
+          for (final role in current.entries)
+            role.key: {for (final task in role.value.keys) task: false},
+        };
         tx.update(ref, {"cw": currentWeek, "tasks": cleared});
         return cleared;
       });
@@ -264,35 +273,40 @@ class MemberManager with ChangeNotifier {
     }
   }
 
+  /// Uids of everyone sharing the work, in member-slot order.
+  ///
+  /// The assigners go by position, so every screen on every member's device
+  /// has to use this same order. Keyed by uid because two housemates can share
+  /// a display name, and name keys would collapse them into one entry —
+  /// handing both the same roles and skewing the fairness counter.
+  List<String> get assigneeUids => [
+        ...memberUids.take(max(primaryIndex, 0)),
+        if (active && primaryIndex >= 0 && userID != null) userID!,
+        ...memberUids.skip(max(primaryIndex, 0)),
+      ];
+
+  /// A fresh assigner for the current household. Assigners keep state between
+  /// weeks, so callers get their own instead of sharing one.
+  RoleAssigner buildAssigner() => RoleAssigner.create(
+        algorithm,
+        assigneeUids,
+        tasks.keys.toList(),
+        noRepeatWindow: noRepeatWindow,
+      );
+
   void _recomputeAssignments(int week) {
     primaryRoles = [];
     // Always keep otherRoles parallel to members (empty lists when no tasks)
     otherRoles = List.generate(members.length, (_) => <String>[]);
 
     if (tasks.isNotEmpty && memberCount > 0 && userID != null) {
-      // Key the assigner by uid: two housemates can share a display name, and
-      // name keys would collapse them into one entry — handing both the same
-      // roles and skewing the fairness counter.
-      final allUids = List<String>.from(memberUids);
-      if (active && primaryIndex >= 0) {
-        allUids.insert(primaryIndex, userID!);
-      }
-
-      choreAssigner = RoleAssigner.create(
-        algorithm,
-        allUids,
-        tasks.keys.toList(),
-        noRepeatWindow: noRepeatWindow,
-      );
-      final assignments = choreAssigner!.assignRoles(week);
+      final assignments = buildAssigner().assignRoles(week);
 
       primaryRoles = active ? (assignments[userID] ?? []) : [];
       otherRoles =
           memberUids.map((uid) => assignments[uid] ?? <String>[]).toList();
     }
   }
-
-  void refresh() => notifyListeners();
 
   Future<void> updateAlgorithm(AssignmentAlgorithm value) async {
     algorithm = value;
@@ -314,8 +328,6 @@ class MemberManager with ChangeNotifier {
         .update({"active": value});
     // Re-fetch so memberCount, primaryIndex and role assignments reflect
     // the new availability instead of staying stale until a manual refresh.
-    dataFuture = fetchWGData();
-    await dataFuture;
-    notifyListeners();
+    await reload();
   }
 }

@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 class WGListTile extends StatefulWidget {
   final String name;
   final int count;
+  final int maxMembers;
   final String uid;
   final String username;
 
@@ -15,6 +16,7 @@ class WGListTile extends StatefulWidget {
       {super.key,
       required this.name,
       required this.count,
+      required this.maxMembers,
       required this.uid,
       required this.username});
 
@@ -31,7 +33,8 @@ class _WGListTileState extends State<WGListTile> {
     if (uid == null || _joining) return;
 
     setState(() => _joining = true);
-    JoinResult result;
+    // null: the join itself failed, e.g. without a connection.
+    JoinResult? result;
     try {
       result = await WgRepository.join(
         wgID: widget.uid,
@@ -40,7 +43,6 @@ class _WGListTileState extends State<WGListTile> {
       );
     } catch (e) {
       debugPrint('Joining WG failed: $e');
-      result = JoinResult.missing;
     }
     if (!mounted) return;
     setState(() => _joining = false);
@@ -49,7 +51,11 @@ class _WGListTileState extends State<WGListTile> {
       final loc = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
-          result == JoinResult.full ? loc.wg_full : loc.wg_gone,
+          switch (result) {
+            JoinResult.full => loc.wg_full,
+            JoinResult.missing => loc.wg_gone,
+            _ => loc.something_wrong,
+          },
         ),
         duration: const Duration(seconds: 2),
       ));
@@ -72,17 +78,20 @@ class _WGListTileState extends State<WGListTile> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           SimpleCircularProgressBar(
+            // The bar only looks at its values when it is created, so new ones
+            // need a new bar.
+            key: ValueKey((widget.count, widget.maxMembers)),
             backColor: Theme.of(context).colorScheme.surfaceContainerHighest,
             progressColors: [Theme.of(context).colorScheme.primary],
             mergeMode: true,
             size: 35,
             progressStrokeWidth: 3,
             backStrokeWidth: 3,
-            maxValue: kDefaultMaxWgMembers.toDouble(),
+            maxValue: widget.maxMembers.toDouble(),
             animationDuration: 1,
             fullProgressColor: Theme.of(context).colorScheme.error,
             onGetText: (_) {
-              return Text("${widget.count}/$kDefaultMaxWgMembers");
+              return Text("${widget.count}/${widget.maxMembers}");
             },
             valueNotifier: ValueNotifier(widget.count.toDouble()),
           ),
@@ -93,7 +102,7 @@ class _WGListTileState extends State<WGListTile> {
             // The capacity check that matters happens inside the join
             // transaction; this only keeps a full WG from looking tappable.
             onPressed:
-                _joining || widget.count >= kDefaultMaxWgMembers ? null : _join,
+                _joining || widget.count >= widget.maxMembers ? null : _join,
             child: _joining
                 ? const SizedBox(
                     width: 18,

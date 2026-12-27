@@ -3,7 +3,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../data/wg_repository.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/task_state.dart';
 import '../widgets/secondary_card.dart';
 
 import 'navigation_bar.dart' as nav_bar;
@@ -94,16 +96,22 @@ class _DashboardViewState extends State<DashboardView> {
                     size: 56,
                     color: Theme.of(context).colorScheme.outlineVariant),
                 const SizedBox(height: 16),
+                // With more members than roles somebody has a week off; that
+                // is not the same as a household without any chores.
                 Text(
-                  AppLocalizations.of(context)!.no_tasks_yet,
+                  tasks.isEmpty
+                      ? AppLocalizations.of(context)!.no_tasks_yet
+                      : AppLocalizations.of(context)!.noPrimaryRoles2,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  AppLocalizations.of(context)!.add_tasks_hint,
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.outline),
-                ),
+                if (tasks.isEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    AppLocalizations.of(context)!.add_tasks_hint,
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.outline),
+                  ),
+                ],
               ],
             ),
           )
@@ -133,22 +141,7 @@ class _DashboardViewState extends State<DashboardView> {
         active ? primaryActiveWidget : primaryInactiveWidget;
 
     return RefreshIndicator(
-      onRefresh: () async {
-        await MemberManager.instance.fetchWGData();
-        final m = MemberManager.instance;
-        setState(() {
-          tasks = m.tasks;
-          taskIcons = m.taskIcons;
-          primaryRoles = m.primaryRoles;
-          otherRoles = m.otherRoles;
-          otherNames = m.members;
-          username = m.username;
-          active = m.active;
-          otherEdgeInsets.clear();
-          otherWidths.clear();
-        });
-        _syncAllTasksDone();
-      },
+      onRefresh: MemberManager.instance.reload,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         child: Center(
@@ -188,19 +181,27 @@ class _DashboardViewState extends State<DashboardView> {
                                 borderRadius: BorderRadius.circular(6)),
                             title: Text(
                                 AppLocalizations.of(context)!.finAllTasks),
-                            onChanged: (value) {
-                              if (value == null) return;
-                              _allTasksDone.value = value;
-                              for (final role in primaryRoles) {
-                                final taskMap = tasks[role];
-                                if (taskMap == null) continue;
-                                for (final taskName in taskMap.keys.toList()) {
-                                  tasks[role]![taskName] = value;
-                                }
-                              }
-                              setState(() {});
-                              saveSelectionStateToDB();
-                            },
+                            onChanged: primaryTasks.isEmpty
+                                ? null
+                                : (value) {
+                                    if (value == null) return;
+                                    _allTasksDone.value = value;
+                                    final TaskTicks changes = {
+                                      for (final role in primaryRoles)
+                                        role: {
+                                          for (final task
+                                              in tasks[role]?.keys ??
+                                                  const <String>[])
+                                            task: value,
+                                        },
+                                    };
+                                    setState(() {
+                                      for (final role in changes.entries) {
+                                        tasks[role.key]?.addAll(role.value);
+                                      }
+                                    });
+                                    _saveTicks(changes);
+                                  },
                             secondary: const Icon(Icons.done_all),
                             value: value,
                           ),
@@ -261,7 +262,9 @@ class _DashboardViewState extends State<DashboardView> {
                   tasks[role]![taskName] = value;
                 });
                 _syncAllTasksDone();
-                saveSelectionStateToDB();
+                _saveTicks({
+                  role: {taskName: value}
+                });
               },
             );
           },
@@ -311,33 +314,22 @@ class _DashboardViewState extends State<DashboardView> {
   }
 
   SecondaryCardData _buildSecondaryCardData() {
-    final List<Map<String, Icon>> taskMaps = [];
-    final List<List<bool>> checkedLists = [];
-
-    for (int i = 0; i < otherRoles.length; i++) {
-      final roles = otherRoles[i];
-      final taskMap = <String, Icon>{};
-      final checked = <bool>[];
-
-      for (final role in roles) {
-        final roleTasks = tasks[role] ?? {};
-        final roleIcons = taskIcons[role] ?? {};
-        for (final entry in roleTasks.entries) {
-          final icon = roleIcons[entry.key];
-          taskMap[entry.key] =
-              Icon(icon ?? Icons.task_alt);
-          checked.add(entry.value);
-        }
-      }
-
-      taskMaps.add(taskMap);
-      checkedLists.add(checked);
-    }
-
     return SecondaryCardData(
       roles: otherRoles,
-      taskLists: taskMaps,
-      checkedLists: checkedLists,
+      // A list, not a map by name: two of a person's roles can contain a
+      // chore with the same name, and both have to show up.
+      items: [
+        for (final roles in otherRoles)
+          [
+            for (final role in roles)
+              for (final task in (tasks[role] ?? const {}).entries)
+                (
+                  name: task.key,
+                  icon: taskIcons[role]?[task.key] ?? Icons.task_alt,
+                  done: task.value,
+                ),
+          ],
+      ],
       edgeInsets: otherEdgeInsets,
       widths: otherWidths,
       titles: otherNames,
@@ -345,17 +337,15 @@ class _DashboardViewState extends State<DashboardView> {
   }
 
   void _syncAllTasksDone() {
-    final allDone = primaryRoles.every((role) {
-      final taskMap = tasks[role];
-      if (taskMap == null || taskMap.isEmpty) return true;
-      return taskMap.values.every((done) => done);
-    });
-    _allTasksDone.value = allDone;
+    final ticks = [
+      for (final role in primaryRoles) ...?tasks[role]?.values,
+    ];
+    _allTasksDone.value = ticks.isNotEmpty && ticks.every((done) => done);
   }
 
   @override
   void dispose() {
-    // NOTE: deliberately no saveSelectionStateToDB() here. Every checkbox
+    // NOTE: deliberately no saving here. Every checkbox
     // toggle already persists immediately, so a dispose-time write is
     // redundant — and because this view is transiently disposed whenever
     // MemberManager refreshes, that write would clobber a newer save (e.g.
@@ -365,16 +355,13 @@ class _DashboardViewState extends State<DashboardView> {
     super.dispose();
   }
 
-  Future<void> saveSelectionStateToDB() async {
+  Future<void> _saveTicks(TaskTicks changes) async {
     final wgID = MemberManager.instance.currentWgID;
     // Skip (rather than crash) when the WG no longer exists, e.g. when this
     // view is disposed right after the user left the WG.
     if (wgID == "-1") return;
     try {
-      await FirebaseFirestore.instance
-          .collection("wgs")
-          .doc(wgID)
-          .update({"tasks": tasks});
+      await WgRepository.setTicks(wgID, changes);
     } on FirebaseException catch (e) {
       debugPrint("Failed to save task state: ${e.message}");
     }

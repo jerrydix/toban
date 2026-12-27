@@ -8,7 +8,6 @@ import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:week_of_year/date_week_extensions.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/breakpoints.dart';
-import '../utils/chore_assigner.dart';
 import '../widgets/navigation_bar.dart';
 
 /// Number of rows the year's table needs.
@@ -24,15 +23,17 @@ int weeksInYear(int year) {
   return startsLong ? 53 : 52;
 }
 
-/// Which row of the table represents "this week".
+/// The year that [date]'s ISO week belongs to.
 ///
-/// In late December the ISO week number wraps round to 1 because that week
-/// already belongs to the next year — the row to highlight is then the last
-/// one of this table, not row 1.
-int currentWeekRow(DateTime now, int numberOfWeeks) {
-  final week = now.weekOfYear;
-  if (week == 1 && now.month == DateTime.december) return numberOfWeeks;
-  return week;
+/// Around New Year this differs from the calendar year: 1 January 2027 is
+/// still in week 53 of 2026, and 29 December 2025 is already in week 1 of
+/// 2026. The table has to show the year its week numbers belong to, or the
+/// highlighted row does not exist or shows somebody else's assignment.
+int isoWeekYear(DateTime date) {
+  final week = date.weekOfYear;
+  if (date.month == DateTime.january && week >= 52) return date.year - 1;
+  if (date.month == DateTime.december && week == 1) return date.year + 1;
+  return date.year;
 }
 
 class HomePage extends StatefulWidget {
@@ -132,22 +133,17 @@ class _OverviewState extends State<Overview> {
       ];
 
   void _rebuildAssignments() {
-    final uids = _sortedUids;
-    final numberOfWeeks = weeksInYear(DateTime.now().year);
+    final numberOfWeeks = weeksInYear(isoWeekYear(DateTime.now()));
 
-    if (manager.tasks.isEmpty || uids.isEmpty) {
+    if (manager.tasks.isEmpty || manager.assigneeUids.isEmpty) {
       _assignmentsByWeek =
           List.generate(numberOfWeeks, (_) => const <String, List<String>>{});
       return;
     }
 
-    // A local assigner so the shared choreAssigner's state is not mutated.
-    final assigner = RoleAssigner.create(
-      manager.algorithm,
-      List<String>.from(uids),
-      manager.tasks.keys.toList(),
-      noRepeatWindow: manager.noRepeatWindow,
-    );
+    // Built by the manager so the table agrees with the dashboard. The columns
+    // put yourself first, but the assignment depends on the member order.
+    final assigner = manager.buildAssigner();
     // Weeks are requested in order: RotatingAssigner replays incrementally
     // forward, so the whole year costs one pass rather than one per row.
     _assignmentsByWeek = [
@@ -213,8 +209,9 @@ class _OverviewState extends State<Overview> {
 
   List<DataRow2> _generateRows() {
     final rows = <DataRow2>[];
-    final numberOfWeeks = weeksInYear(DateTime.now().year);
-    final currentRow = currentWeekRow(DateTime.now(), numberOfWeeks);
+    final now = DateTime.now();
+    final numberOfWeeks = weeksInYear(isoWeekYear(now));
+    final currentRow = now.weekOfYear;
     final uids = _sortedUids;
     final dividerColor =
         Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2);
@@ -251,9 +248,11 @@ class _OverviewState extends State<Overview> {
             .toList();
         cells.add(DataCell(
           Center(
-              child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: icons)),
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: icons))),
           onTap: () {},
         ));
       }
@@ -292,11 +291,7 @@ class _OverviewState extends State<Overview> {
     final minWidth = 72.0 + 96.0 * _sortedNames.length;
 
     return RefreshIndicator(
-      onRefresh: () async {
-        await MemberManager.instance.fetchWGData();
-        _rebuildAssignments();
-        setState(() {});
-      },
+      onRefresh: manager.reload,
       child: DataTable2(
         scrollController: verticalController,
         horizontalScrollController: horizontalController,

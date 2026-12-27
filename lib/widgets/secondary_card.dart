@@ -9,10 +9,9 @@ class SecondaryCardData {
   final List<double> widths;
   final List<String> titles;
   final List<List<String>> roles;
-  final List<Map<String, Icon>> taskLists;
-  final List<List<bool>> checkedLists;
+  final List<List<ChecklistItem>> items;
 
-  const SecondaryCardData({required this.roles, required this.taskLists, required this.checkedLists, required this.edgeInsets, required this.widths, required this.titles});
+  const SecondaryCardData({required this.roles, required this.items, required this.edgeInsets, required this.widths, required this.titles});
 }
 
 class SecondaryCard extends StatefulWidget {
@@ -49,12 +48,8 @@ class _SecondaryCardState extends State<SecondaryCard> {
 
     for (int i = 0; i < data.titles.length; i++) {
 
-      int completedTaskAmount = 0;
-      for (bool checked in data.checkedLists[i]) {
-        if (checked) {
-          completedTaskAmount++;
-        }
-      }
+      final items = data.items[i];
+      final completedTaskAmount = items.where((item) => item.done).length;
 
       result.add(
         Card(
@@ -85,6 +80,9 @@ class _SecondaryCardState extends State<SecondaryCard> {
                             height: 10,
                           ),
                           SimpleCircularProgressBar(
+                            // The bar only looks at its values when it is
+                            // created, so new ones need a new bar.
+                            key: ValueKey((completedTaskAmount, items.length)),
                             backColor: Theme.of(context).colorScheme.outline,
                             progressColors: [Theme.of(context).colorScheme.primary],
                             mergeMode: true,
@@ -92,13 +90,13 @@ class _SecondaryCardState extends State<SecondaryCard> {
                             progressStrokeWidth: 5,
                             backStrokeWidth: 5,
                             // Guard against 0/0 when a member has no tasks
-                            maxValue: data.checkedLists[i].isEmpty
+                            maxValue: items.isEmpty
                                 ? 1
-                                : data.checkedLists[i].length.toDouble(),
+                                : items.length.toDouble(),
                             animationDuration: 4,
                             fullProgressColor: Theme.of(context).colorScheme.error,
                             onGetText: (_) {
-                              return Text("$completedTaskAmount/${data.checkedLists[i].length}");
+                              return Text("$completedTaskAmount/${items.length}");
                             },
                             valueNotifier: ValueNotifier(completedTaskAmount.toDouble()),
                           ),
@@ -109,7 +107,7 @@ class _SecondaryCardState extends State<SecondaryCard> {
                 );
               },
               openBuilder: (context, action) {
-                return ChecklistPage(title: data.titles[i], roles: data.roles[i], tasks: data.taskLists[i], checked: data.checkedLists[i]);
+                return ChecklistPage(title: data.titles[i], roles: data.roles[i], items: items);
               }),
         ),);
     }

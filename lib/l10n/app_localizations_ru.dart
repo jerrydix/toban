@@ -130,6 +130,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get wg_gone => 'Эта группа больше не существует.';
 
   @override
+  String get something_wrong => 'Что-то пошло не так. Попробуйте ещё раз.';
+
+  @override
   String get garbage => 'Мусорщик';
 
   @override

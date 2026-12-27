@@ -39,6 +39,7 @@
   "wg_exists": "This name is already taken. Please choose another one.",
   "wg_full": "This WG is full, you cannot join.",
   "wg_gone": "This WG no longer exists.",
+  "something_wrong": "Something went wrong. Please try again.",
 
   "garbage": "Garbage Master",
   "g100plastic": "Plastic waste",

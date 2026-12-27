@@ -132,6 +132,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wg_gone => 'This WG no longer exists.';
 
   @override
+  String get something_wrong => 'Something went wrong. Please try again.';
+
+  @override
   String get garbage => 'Garbage Master';
 
   @override

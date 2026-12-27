@@ -49,6 +49,9 @@ jobs:
           cache: true
 
       - name: 🚀 Shorebird Patch
+        # Same gate as the web deploy: a pull request must not ship its code
+        # to everyone's phone before it is merged.
+        if: github.event_name == 'push'
         id: shorebird-patch
         uses: shorebirdtech/shorebird-patch@v0
         with:
@@ -59,6 +62,7 @@ jobs:
           platform: android
 
       - name: 📝 Output Patch Version
+        if: github.event_name == 'push'
         run: echo ${{ steps.shorebird-patch.outputs.patch-number }}
 
       #- run: flutter build apk

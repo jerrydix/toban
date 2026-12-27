@@ -129,6 +129,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wg_gone => '该合租组已不存在。';
 
   @override
+  String get something_wrong => '出了点问题，请重试。';
+
+  @override
   String get garbage => '垃圾负责人';
 
   @override

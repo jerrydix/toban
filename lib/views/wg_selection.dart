@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/l10n/app_localizations.dart';
 import '../data/wg_repository.dart';
+import '../utils/busy.dart';
 import 'package:week_of_year/date_week_extensions.dart';
 
 /// Default roles & chores seeded into a new WG when "use template" is checked.
@@ -74,6 +75,9 @@ class _WGSelectionState extends State<WGSelection> {
   Map<String, int> entries = {};
   bool useWgTemplate = false;
   final _wgNameController = TextEditingController();
+  // Held here, not created in build(): a new stream per rebuild would drop
+  // the list back to the loading spinner each time.
+  final _wgs = FirebaseFirestore.instance.collection("wgs").snapshots();
 
   @override
   void initState() {
@@ -173,74 +177,43 @@ class _WGSelectionState extends State<WGSelection> {
                     final wgName = _wgNameController.text.trim();
                     if (wgName.isEmpty) return;
 
-                    showDialog(
-                      barrierDismissible: false,
-                      context: context,
-                      builder: (context) {
-                        return const Center(
-                          child: CircularProgressIndicator(),
-                        );
-                      },
-                    );
+                    final uid = FirebaseAuth.instance.currentUser?.uid;
+                    if (uid == null) return;
 
-                    final db = FirebaseFirestore.instance;
-                    final nameCheck = await db
-                        .collection("wgs")
-                        .where("name", isEqualTo: wgName)
-                        .get();
-                    if (nameCheck.docs.isNotEmpty) {
-                      if (!context.mounted) return;
-                      Navigator.pop(context); // close loading indicator
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(loc.wg_exists),
-                        duration: const Duration(seconds: 2),
-                      ));
+                    final navigator = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
+                    void showError(String message) =>
+                        messenger.showSnackBar(SnackBar(
+                          content: Text(message),
+                          duration: const Duration(seconds: 2),
+                        ));
+
+                    final String? wgID;
+                    try {
+                      wgID = await runWithSpinner(
+                          context,
+                          () => WgRepository.create(
+                                name: wgName,
+                                uid: uid,
+                                username: widget.username,
+                                week: DateTime.now().weekOfYear,
+                                rolesConfig: useWgTemplate
+                                    ? buildTemplateRolesConfig(loc)
+                                    : const [],
+                              ));
+                    } catch (e) {
+                      debugPrint('Creating the WG failed: $e');
+                      showError(loc.something_wrong);
+                      return;
+                    }
+                    if (wgID == null) {
+                      showError(loc.wg_exists);
                       return;
                     }
 
-                    final rolesConfig = useWgTemplate
-                        ? buildTemplateRolesConfig(loc)
-                        : <Map<String, dynamic>>[];
-                    final tasks = {
-                      for (final role in rolesConfig)
-                        role["name"] as String: {
-                          for (final task in role["tasks"] as List)
-                            task["name"] as String: false,
-                        },
-                    };
-
-                    final uid = FirebaseAuth.instance.currentUser?.uid;
-                    final wgRef = await db.collection("wgs").add({
-                      "name": wgName,
-                      "count": 1,
-                      // Member slots live on the WG doc so joins can allocate
-                      // one inside a transaction (see WgRepository.join).
-                      "memberIDs": [0],
-                      "maxMembers": kDefaultMaxWgMembers,
-                      "cw": DateTime.now().weekOfYear,
-                      "tasks": tasks,
-                      "rolesConfig": rolesConfig,
-                      "algorithmType": "rotating",
-                      "noRepeatWindow": 1,
-                    });
-
-                    // Key the member doc by uid so leaving the WG (which
-                    // deletes members/<uid>) also works for the creator.
-                    await wgRef.collection("members").doc(uid).set({
-                      "uid": uid,
-                      "username": widget.username,
-                      "active": true,
-                      "memberID": 0,
-                    });
-
-                    await db.collection("users").doc(uid).update({
-                      "wg": wgRef.id,
-                    });
-
-                    if (!context.mounted) return;
-                    // Close the dialog and stop there: Wrapper sees the new WG
+                    // Close this dialog and stop there: Wrapper sees the new WG
                     // id in users/{uid} and routes to NavBar itself.
-                    Navigator.pop(context);
+                    navigator.popUntil((route) => route.isFirst);
                   },
                   child: Text(AppLocalizations.of(context)!.confirm)),
             ],
@@ -250,11 +223,10 @@ class _WGSelectionState extends State<WGSelection> {
 
     @override
     Widget build(BuildContext context) {
-      var db = FirebaseFirestore.instance;
-
-      return StreamBuilder<QuerySnapshot>(
-        stream: db.collection("wgs").snapshots(),
-        builder: (BuildContext context, AsyncSnapshot<QuerySnapshot> snapshot) {
+      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _wgs,
+        builder: (BuildContext context,
+            AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snapshot) {
           if (snapshot.hasError) {
             return const Text("Something went wrong");
           }
@@ -282,7 +254,17 @@ class _WGSelectionState extends State<WGSelection> {
             body: ListView.separated(
               itemCount: snapshot.data!.docs.length,
               itemBuilder: (BuildContext context, int index) {
-                return WGListTile(name: snapshot.data!.docs[index]["name"], count: snapshot.data!.docs[index]["count"], uid: snapshot.data!.docs[index].id, username: widget.username);
+                final wg = snapshot.data!.docs[index];
+                final data = wg.data();
+                return WGListTile(
+                  key: ValueKey(wg.id),
+                  name: data["name"] as String? ?? "",
+                  count: (data["count"] as num?)?.toInt() ?? 0,
+                  maxMembers: (data["maxMembers"] as num?)?.toInt() ??
+                      kDefaultMaxWgMembers,
+                  uid: wg.id,
+                  username: widget.username,
+                );
               },
               separatorBuilder: (BuildContext context, int index) => const Divider(
                 indent: 10,

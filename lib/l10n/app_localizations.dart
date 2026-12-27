@@ -344,6 +344,12 @@ abstract class AppLocalizations {
   /// **'This WG no longer exists.'**
   String get wg_gone;
 
+  /// No description provided for @something_wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get something_wrong;
+
   /// No description provided for @garbage.
   ///
   /// In en, this message translates to:

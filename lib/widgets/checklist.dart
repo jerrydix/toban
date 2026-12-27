@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+typedef ChecklistItem = ({String name, IconData icon, bool done});
+
 class ChecklistPage extends StatefulWidget {
   final String title;
   final List<String> roles;
-  final Map<String, Icon> tasks;
-  final List<bool> checked;
+  final List<ChecklistItem> items;
 
-  const ChecklistPage({super.key, required this.title, required this.roles, required this.tasks, required this.checked});
+  const ChecklistPage({super.key, required this.title, required this.roles, required this.items});
 
   @override
   State<ChecklistPage> createState() => _ChecklistState();
@@ -20,22 +21,21 @@ class _ChecklistState extends State<ChecklistPage> {
         title: createRolesText(),
       ),
       body: ListView(
-        children: createListTiles(widget.tasks, widget.checked)
+        children: createListTiles(widget.items)
       ),
     );
   }
 
-  List<Widget> createListTiles(Map<String, Icon> tasks, List<bool> checked) {
-    List<Widget> result = [];
-    for (int i = 0; i < tasks.length; i++) {
-      result.add(ListTile(
-        leading: tasks.values.elementAt(i),
-        title: Text(tasks.keys.elementAt(i)),
-        trailing: checked[i] ? const Icon(Icons.check_box_rounded) : const Icon(Icons.check_box_outline_blank_rounded),
-      ),);
-    }
-    return result;
-  }
+  List<Widget> createListTiles(List<ChecklistItem> items) => [
+        for (final item in items)
+          ListTile(
+            leading: Icon(item.icon),
+            title: Text(item.name),
+            trailing: Icon(item.done
+                ? Icons.check_box_rounded
+                : Icons.check_box_outline_blank_rounded),
+          ),
+      ];
 
   Text createRolesText() {
     if (widget.roles.isEmpty) return Text(widget.title);

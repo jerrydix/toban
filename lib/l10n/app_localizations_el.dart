@@ -133,6 +133,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get wg_gone => 'Αυτή η ομάδα δεν υπάρχει πλέον.';
 
   @override
+  String get something_wrong => 'Κάτι πήγε στραβά. Δοκίμασε ξανά.';
+
+  @override
   String get garbage => 'Μάστρος σκουπιδιών';
 
   @override

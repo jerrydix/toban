@@ -20,26 +20,20 @@ class AuthenticationProvider {
   static bool _googleInitialized = false;
 
   /// OAuth providers (especially GitHub) may not supply a display name.
-  static String usernameOf(User user) =>
-      user.displayName ?? user.email?.split('@').first ?? 'User';
-
-  Future<String?> signUp({required String email, required String password}) async {
-    try {
-      await firebaseAuth.createUserWithEmailAndPassword(email: email, password: password);
-      return null;
-    } on FirebaseAuthException catch (e) {
-      return e.message;
-    }
+  static String usernameOf(User user) {
+    final name = user.displayName?.trim() ?? '';
+    if (name.isNotEmpty) return name;
+    return user.email?.split('@').first ?? 'User';
   }
 
-  Future<String?> signIn({required String email, required String password}) async {
-    try {
-      await firebaseAuth.signInWithEmailAndPassword(email: email, password: password);
-      return null;
-    } on FirebaseAuthException catch (e) {
-      return e.message;
-    }
-  }
+  Future<UserCredential> signUp(
+          {required String email, required String password}) =>
+      firebaseAuth.createUserWithEmailAndPassword(
+          email: email, password: password);
+
+  Future<UserCredential> signIn(
+          {required String email, required String password}) =>
+      firebaseAuth.signInWithEmailAndPassword(email: email, password: password);
 
   Future<void> signOut() async {
     // There may be no Google session at all (email or GitHub users) —
@@ -91,12 +85,6 @@ class AuthenticationProvider {
     return await firebaseAuth.signInWithProvider(githubProvider);
   }
 
-  Future<void> sendPasswordResetEmail(String email) async {
-    try {
-      await firebaseAuth.sendPasswordResetEmail(email: email);
-    } on FirebaseAuthException catch (e) {
-      debugPrint(e.message);
-    }
-  }
-
+  Future<void> sendPasswordResetEmail(String email) =>
+      firebaseAuth.sendPasswordResetEmail(email: email);
 }

@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -81,24 +79,42 @@ class NotificationService {
       ReceivedAction receivedAction) async {
     debugPrint("notification action");
 
-    // Navigate into pages, avoiding to open the notification details page over another details page already opened
-    MyApp.navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/notification-page',
-        (route) =>
-            (route.settings.name != '/notification-page') || route.isFirst,
-        arguments: receivedAction);
+    // The reminder is about this week's chores, which is what the root route
+    // shows. (This used to push '/notification-page', a route the app never
+    // defined, so tapping a reminder threw.)
+    MyApp.navigatorKey.currentState?.popUntil((route) => route.isFirst);
   }
 
-  static Future<void> scheduleChoresNotification({
-    required final int id,
+  /// Replaces all scheduled reminders with one per entry in [weekdays]
+  /// (1 = Monday … 7 = Sunday). An empty list just turns them off.
+  ///
+  /// Never throws: a reminder that cannot be scheduled must not keep the
+  /// setting that triggered it from being applied.
+  static Future<void> replaceReminders({
+    required final List<int> weekdays,
+    required final String title,
+    required final String body,
+  }) async {
+    try {
+      await AwesomeNotifications().cancelAllSchedules();
+      for (final weekday in weekdays) {
+        await _scheduleReminder(title: title, body: body, weekday: weekday);
+      }
+    } catch (e) {
+      debugPrint("Scheduling reminders failed: $e");
+    }
+  }
+
+  static Future<void> _scheduleReminder({
     required final String title,
     required final String body,
     required final int weekday,
   }) async {
-    Random random = Random();
     await AwesomeNotifications().createNotification(
       content: NotificationContent(
-        id: random.nextInt(10000),
+        // One id per weekday. Random ids could collide, and a second
+        // notification with the same id silently replaces the first.
+        id: weekday,
         channelKey: "reminder_channel",
         title: title,
         body: body,

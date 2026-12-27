@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'providers/authentication_provider.dart';
 
+typedef WgState = ({bool exists, String? wgId, String? username});
+
 /// Single source of truth for the `users/{uid}` document.
 ///
 /// The `wg` field is written as [noWgSentinel] (an int) when the user is not
@@ -30,16 +32,24 @@ class UserRepository {
     return null; // ints (the -1 sentinel) mean "no WG"
   }
 
-  /// What routing needs from `users/{uid}`: whether the document exists yet
-  /// and which WG it points at.
+  /// What routing needs from `users/{uid}`: whether the document exists yet,
+  /// which WG it points at, and the name to join a WG under.
+  ///
+  /// The name comes from here because the auth `User` that a sign-up emits is
+  /// a snapshot from before the display name was set, and stays that way.
   ///
   /// This is a record rather than a plain `String?` because AsyncSnapshot
   /// treats a null value as "no data yet" — a `Stream<String?>` would leave
   /// everyone without a WG watching a spinner forever.
-  static Stream<({bool exists, String? wgId})> watchWgState(String uid) =>
-      _db.collection('users').doc(uid).snapshots().map(
-            (doc) => (exists: doc.exists, wgId: parseWgId(doc.data()?['wg'])),
-          );
+  static Stream<WgState> watchWgState(String uid) =>
+      _db.collection('users').doc(uid).snapshots().map((doc) {
+        final username = doc.data()?['username'];
+        return (
+          exists: doc.exists,
+          wgId: parseWgId(doc.data()?['wg']),
+          username: username is String && username.isNotEmpty ? username : null,
+        );
+      });
 
   /// Reads the current WG id for [uid], or null when there is none.
   static Future<String?> fetchWgId(String uid) async {
@@ -65,11 +75,22 @@ class UserRepository {
     return null;
   }
 
+  /// Writes the profile of a freshly signed-up email account.
+  static Future<void> createUserDoc(String uid, String username) =>
+      _db.collection('users').doc(uid).set({
+        'username': username,
+        'wg': noWgSentinel,
+      });
+
   /// Points the user at [wgId].
-  static Future<void> setWgId(String uid, String wgId) =>
-      _db.collection('users').doc(uid).update({'wg': wgId});
+  static Future<void> setWgId(String uid, String wgId) => _db
+      .collection('users')
+      .doc(uid)
+      .set({'wg': wgId}, SetOptions(merge: true));
 
   /// Clears the user's WG membership.
-  static Future<void> clearWgId(String uid) =>
-      _db.collection('users').doc(uid).update({'wg': noWgSentinel});
+  static Future<void> clearWgId(String uid) => _db
+      .collection('users')
+      .doc(uid)
+      .set({'wg': noWgSentinel}, SetOptions(merge: true));
 }

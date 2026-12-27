@@ -19,7 +19,7 @@ class Wrapper extends StatefulWidget {
 class _WrapperState extends State<Wrapper> {
   User? user;
   String? _loadedForUid;
-  Stream<({bool exists, String? wgId})>? _wgStream;
+  Stream<WgState>? _wgStream;
   StreamSubscription<User?>? _authSubscription;
   FirebaseAuth auth = FirebaseAuth.instance;
 
@@ -42,8 +42,9 @@ class _WrapperState extends State<Wrapper> {
   void _onAuthStateChanged(User? event) {
     if (!mounted) return;
     if (event?.uid == user?.uid) return;
-    if (event == null) {
-      // Signed out — drop the cached household with the session.
+    if (user != null) {
+      // Signed out or switched account — drop the cached household with the
+      // session.
       MemberManager.instance.reset();
     }
     setState(() {
@@ -64,13 +65,18 @@ class _WrapperState extends State<Wrapper> {
     // on every rebuild, while a different account still gets its own listener.
     if (_wgStream == null || _loadedForUid != currentUser.uid) {
       _loadedForUid = currentUser.uid;
-      _wgStream = UserRepository.watchWgState(currentUser.uid);
+      _wgStream = UserRepository.watchWgState(currentUser.uid).map((state) {
+        MemberManager.instance.useWg(state.wgId);
+        return state;
+      });
     }
 
-    return StreamBuilder<({bool exists, String? wgId})>(
+    return StreamBuilder<WgState>(
+        // Without the key the builder would keep showing the previous
+        // account's last event until the new stream delivers one.
+        key: ValueKey(currentUser.uid),
         stream: _wgStream,
-        builder: (BuildContext context,
-            AsyncSnapshot<({bool exists, String? wgId})> snapshot) {
+        builder: (BuildContext context, AsyncSnapshot<WgState> snapshot) {
           if (snapshot.hasError) {
             return Scaffold(
               body: Center(child: Text('Error: ${snapshot.error}')),
@@ -81,11 +87,14 @@ class _WrapperState extends State<Wrapper> {
               body: Center(child: CircularProgressIndicator()),
             );
           }
-          if (snapshot.requireData.wgId == null) {
+          final state = snapshot.requireData;
+          if (state.wgId == null) {
             return WGSelection(
-                username: AuthenticationProvider.usernameOf(currentUser));
+                username: state.username ??
+                    AuthenticationProvider.usernameOf(currentUser));
           }
-          return const NavBar();
+          // Keyed by WG so switching to another one loads it from scratch.
+          return NavBar(key: ValueKey(state.wgId));
         });
   }
 }
