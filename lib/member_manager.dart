@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:week_of_year/date_week_extensions.dart';
 import 'data/user_repository.dart';
 import 'utils/chore_assigner.dart';
+import 'utils/chore_icons.dart';
 import 'utils/task_state.dart';
 
 /// Thrown when the WG a user still points at no longer exists.
@@ -170,22 +171,14 @@ class MemberManager with ChangeNotifier {
     if (rawConfig is List) {
       for (final roleEntry in rawConfig) {
         final roleName = roleEntry["name"] as String;
-        final roleIconCodePoint = roleEntry["iconCodePoint"] as int?;
-        final roleIconFontFamily = roleEntry["iconFontFamily"] as String?;
-        roleIconMap[roleName] = roleIconCodePoint != null
-            ? IconData(roleIconCodePoint,
-                fontFamily: roleIconFontFamily ?? 'MaterialIcons')
-            : null;
+        roleIconMap[roleName] = storedIcon(roleEntry["iconCodePoint"] as int?);
         iconMaps[roleName] = {};
         final rawTasks = roleEntry["tasks"] as List?;
         if (rawTasks != null) {
           for (final taskEntry in rawTasks) {
             final taskName = taskEntry["name"] as String;
-            final codePoint = taskEntry["codePoint"] as int?;
-            final fontFamily = taskEntry["fontFamily"] as String?;
-            iconMaps[roleName]![taskName] = codePoint != null
-                ? IconData(codePoint, fontFamily: fontFamily ?? 'MaterialIcons')
-                : null;
+            iconMaps[roleName]![taskName] =
+                storedIcon(taskEntry["codePoint"] as int?);
           }
         }
       }

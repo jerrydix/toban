@@ -307,6 +307,15 @@ class AppLocalizationsDe extends AppLocalizations {
       'Rollen & Aufgaben in den Einstellungen hinzufügen';
 
   @override
+  String week_off(String name) {
+    return '$name hat diese Woche frei';
+  }
+
+  @override
+  String get week_off_desc =>
+      'Diese Woche stehen keine Aufgaben an. Zeit zum Entspannen!';
+
+  @override
   String get no_roles_yet => 'Noch keine Rollen';
 
   @override

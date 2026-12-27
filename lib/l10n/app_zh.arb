@@ -104,6 +104,8 @@
 
   "no_tasks_yet": "暂无任务",
   "add_tasks_hint": "请在设置中添加角色和家务",
+  "week_off": "{name}本周休息",
+  "week_off_desc": "本周没有家务，好好放松吧！",
   "no_roles_yet": "暂无角色",
   "add_roles_hint": "点击 + 添加角色或家务",
   "add_role": "添加角色",

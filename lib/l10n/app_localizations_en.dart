@@ -306,6 +306,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get add_tasks_hint => 'Add roles & chores in Settings';
 
   @override
+  String week_off(String name) {
+    return '$name has the week off';
+  }
+
+  @override
+  String get week_off_desc => 'No chores this week. Time to relax!';
+
+  @override
   String get no_roles_yet => 'No roles yet';
 
   @override

@@ -330,6 +330,7 @@ class _DashboardViewState extends State<DashboardView> {
                 ),
           ],
       ],
+      householdHasChores: tasks.isNotEmpty,
       edgeInsets: otherEdgeInsets,
       widths: otherWidths,
       titles: otherNames,

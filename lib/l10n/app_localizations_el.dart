@@ -307,6 +307,15 @@ class AppLocalizationsEl extends AppLocalizations {
   String get add_tasks_hint => 'Προσθέστε ρόλους & εργασίες στις Ρυθμίσεις';
 
   @override
+  String week_off(String name) {
+    return '$name: ελεύθερη εβδομάδα';
+  }
+
+  @override
+  String get week_off_desc =>
+      'Καμία εργασία αυτή την εβδομάδα. Ώρα για χαλάρωση!';
+
+  @override
   String get no_roles_yet => 'Δεν υπάρχουν ρόλοι ακόμα';
 
   @override

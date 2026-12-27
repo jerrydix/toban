@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
+
 typedef ChecklistItem = ({String name, IconData icon, bool done});
 
 class ChecklistPage extends StatefulWidget {
@@ -7,7 +9,10 @@ class ChecklistPage extends StatefulWidget {
   final List<String> roles;
   final List<ChecklistItem> items;
 
-  const ChecklistPage({super.key, required this.title, required this.roles, required this.items});
+  /// Whether anybody has chores; without any, nobody has "the week off".
+  final bool householdHasChores;
+
+  const ChecklistPage({super.key, required this.title, required this.roles, required this.items, required this.householdHasChores});
 
   @override
   State<ChecklistPage> createState() => _ChecklistState();
@@ -20,8 +25,56 @@ class _ChecklistState extends State<ChecklistPage> {
       appBar: AppBar(
         title: createRolesText(),
       ),
-      body: ListView(
-        children: createListTiles(widget.items)
+      body: widget.items.isEmpty
+          ? _buildNoChores(context)
+          : ListView(children: createListTiles(widget.items)),
+    );
+  }
+
+  Widget _buildNoChores(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final (IconData icon, String headline, String text) =
+        switch ((widget.householdHasChores, widget.roles.isEmpty)) {
+      (false, _) => (
+          Icons.assignment_outlined,
+          loc.no_tasks_yet,
+          loc.add_tasks_hint
+        ),
+      (true, true) => (
+          Icons.weekend,
+          loc.week_off(widget.title),
+          loc.week_off_desc
+        ),
+      (true, false) => (
+          Icons.assignment_outlined,
+          loc.no_chores_for_role,
+          loc.add_tasks_hint
+        ),
+    };
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 56,
+              backgroundColor: theme.colorScheme.secondaryContainer,
+              foregroundColor: theme.colorScheme.onSecondaryContainer,
+              child: Icon(icon, size: 56),
+            ),
+            const SizedBox(height: 24),
+            Text(headline,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(text,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          ],
+        ),
       ),
     );
   }

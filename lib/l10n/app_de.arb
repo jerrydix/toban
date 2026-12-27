@@ -106,6 +106,8 @@
 
   "no_tasks_yet": "Noch keine Aufgaben",
   "add_tasks_hint": "Rollen & Aufgaben in den Einstellungen hinzufügen",
+  "week_off": "{name} hat diese Woche frei",
+  "week_off_desc": "Diese Woche stehen keine Aufgaben an. Zeit zum Entspannen!",
   "no_roles_yet": "Noch keine Rollen",
   "add_roles_hint": "Tippe auf +, um eine Rolle oder Aufgabe hinzuzufügen",
   "add_role": "Rolle hinzufügen",

@@ -300,6 +300,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get add_tasks_hint => '请在设置中添加角色和家务';
 
   @override
+  String week_off(String name) {
+    return '$name本周休息';
+  }
+
+  @override
+  String get week_off_desc => '本周没有家务，好好放松吧！';
+
+  @override
   String get no_roles_yet => '暂无角色';
 
   @override

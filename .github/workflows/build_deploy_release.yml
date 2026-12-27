@@ -97,7 +97,10 @@ jobs:
         run: flutter pub get
 
       - name: 📚 Build Web Version
-        run: flutter build web --wasm --no-tree-shake-icons
+        # Icons are tree-shaken here, unlike in the Android patch, which has to
+        # match its release: the complete icon font is 430 KB that everybody
+        # would download before seeing anything.
+        run: flutter build web --wasm
 
       - name: 🚀 Deploy to Firebase Hosting
         if: github.event_name == 'push'

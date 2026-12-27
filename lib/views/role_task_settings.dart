@@ -8,6 +8,7 @@ import 'package:chores/member_manager.dart';
 
 import '../data/wg_repository.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/chore_icons.dart';
 import '../utils/task_state.dart';
 
 class TaskItem {
@@ -110,20 +111,11 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
       for (final roleEntry in rawConfig) {
         final roleName = roleEntry["name"] as String;
         final rawTasks = roleEntry["tasks"] as List? ?? [];
-        final items = rawTasks.map<TaskItem>((t) {
-          final codePoint = t["codePoint"] as int?;
-          final fontFamily = t["fontFamily"] as String?;
-          final icon = codePoint != null
-              ? IconData(codePoint, fontFamily: fontFamily ?? 'MaterialIcons')
-              : null;
-          return TaskItem(t["name"] as String, icon);
-        }).toList();
-        final roleIconCodePoint = roleEntry["iconCodePoint"] as int?;
-        final roleIconFontFamily = roleEntry["iconFontFamily"] as String?;
-        final roleIcon = roleIconCodePoint != null
-            ? IconData(roleIconCodePoint,
-                fontFamily: roleIconFontFamily ?? 'MaterialIcons')
-            : null;
+        final items = [
+          for (final t in rawTasks)
+            TaskItem(t["name"] as String, storedIcon(t["codePoint"] as int?)),
+        ];
+        final roleIcon = storedIcon(roleEntry["iconCodePoint"] as int?);
         loaded.add(TaskList(title: roleName, iconData: roleIcon, items: items));
       }
     }

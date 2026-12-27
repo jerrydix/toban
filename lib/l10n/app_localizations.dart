@@ -686,6 +686,18 @@ abstract class AppLocalizations {
   /// **'Add roles & chores in Settings'**
   String get add_tasks_hint;
 
+  /// No description provided for @week_off.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has the week off'**
+  String week_off(String name);
+
+  /// No description provided for @week_off_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'No chores this week. Time to relax!'**
+  String get week_off_desc;
+
   /// No description provided for @no_roles_yet.
   ///
   /// In en, this message translates to:

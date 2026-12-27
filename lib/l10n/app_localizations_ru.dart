@@ -303,6 +303,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get add_tasks_hint => 'Добавьте роли и задания в настройках';
 
   @override
+  String week_off(String name) {
+    return '$name отдыхает на этой неделе';
+  }
+
+  @override
+  String get week_off_desc => 'На этой неделе заданий нет. Можно расслабиться!';
+
+  @override
   String get no_roles_yet => 'Пока нет ролей';
 
   @override

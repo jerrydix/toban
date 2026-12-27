@@ -10,8 +10,9 @@ class SecondaryCardData {
   final List<String> titles;
   final List<List<String>> roles;
   final List<List<ChecklistItem>> items;
+  final bool householdHasChores;
 
-  const SecondaryCardData({required this.roles, required this.items, required this.edgeInsets, required this.widths, required this.titles});
+  const SecondaryCardData({required this.roles, required this.items, required this.householdHasChores, required this.edgeInsets, required this.widths, required this.titles});
 }
 
 class SecondaryCard extends StatefulWidget {
@@ -43,74 +44,125 @@ class _SecondaryCardState extends State<SecondaryCard> {
 
   List<Widget> createSecondaryCards(SecondaryCardData data) {
 
-    double actualHeight = nav_bar.NavBarMetrics.heightOf(context);
-    List<Widget> result = [];
+    final height =
+        (nav_bar.NavBarMetrics.heightOf(context) - 20) * (2 / 10) - 10;
 
-    for (int i = 0; i < data.titles.length; i++) {
-
-      final items = data.items[i];
-      final completedTaskAmount = items.where((item) => item.done).length;
-
-      result.add(
-        Card(
-          elevation: 0,
+    return [
+      for (int i = 0; i < data.titles.length; i++)
+        _MemberCard(
+          name: data.titles[i],
+          roles: data.roles[i],
+          items: data.items[i],
+          householdHasChores: data.householdHasChores,
           margin: data.edgeInsets[i],
-          color: Theme.of(context).colorScheme.secondaryContainer,
-          child: OpenContainer(
-              transitionType: ContainerTransitionType.fadeThrough,
-              closedColor: Theme.of(context).colorScheme.secondaryContainer,
-              middleColor: Theme.of(context).colorScheme.surface,
-              openColor: Theme.of(context).colorScheme.surface,
-              transitionDuration: const Duration(milliseconds: 350),
-              closedShape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              closedBuilder: (context, action) {
-                return SizedBox(
-                  width: data.widths[i],
-                  height: (actualHeight - 20) * (2/10) - 10,
-                  child: InkWell(
-                    child: Center(child:
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Text(data.titles[i]),
-                          const SizedBox(
-                            height: 10,
-                          ),
-                          SimpleCircularProgressBar(
-                            // The bar only looks at its values when it is
-                            // created, so new ones need a new bar.
-                            key: ValueKey((completedTaskAmount, items.length)),
-                            backColor: Theme.of(context).colorScheme.outline,
-                            progressColors: [Theme.of(context).colorScheme.primary],
-                            mergeMode: true,
-                            size: 50,
-                            progressStrokeWidth: 5,
-                            backStrokeWidth: 5,
-                            // Guard against 0/0 when a member has no tasks
-                            maxValue: items.isEmpty
-                                ? 1
-                                : items.length.toDouble(),
-                            animationDuration: 4,
-                            fullProgressColor: Theme.of(context).colorScheme.error,
-                            onGetText: (_) {
-                              return Text("$completedTaskAmount/${items.length}");
-                            },
-                            valueNotifier: ValueNotifier(completedTaskAmount.toDouble()),
-                          ),
-                        ]
-                      ),
-                    )
-                  ),
-                );
-              },
-              openBuilder: (context, action) {
-                return ChecklistPage(title: data.titles[i], roles: data.roles[i], items: items);
-              }),
-        ),);
-    }
-    return result;
+          width: data.widths[i],
+          height: height,
+        ),
+    ];
+  }
+}
+
+/// One housemate's progress; opens the list of their chores.
+class _MemberCard extends StatefulWidget {
+  final String name;
+  final List<String> roles;
+  final List<ChecklistItem> items;
+  final bool householdHasChores;
+  final EdgeInsets margin;
+  final double width;
+  final double height;
+
+  const _MemberCard({
+    required this.name,
+    required this.roles,
+    required this.items,
+    required this.householdHasChores,
+    required this.margin,
+    required this.width,
+    required this.height,
+  });
+
+  @override
+  State<_MemberCard> createState() => _MemberCardState();
+}
+
+class _MemberCardState extends State<_MemberCard> {
+  /// Opening the page replaces the card at once, and the ink with it. A quick
+  /// tap would never show any without this head start.
+  static const _inkHeadStart = Duration(milliseconds: 150);
+
+  bool _opening = false;
+
+  Future<void> _open(VoidCallback openContainer) async {
+    // A second tap during the head start would open the page twice.
+    if (_opening) return;
+    _opening = true;
+    await Future<void>.delayed(_inkHeadStart);
+    _opening = false;
+    if (mounted) openContainer();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final items = widget.items;
+    final done = items.where((item) => item.done).length;
+
+    return Card(
+      elevation: 0,
+      margin: widget.margin,
+      color: colors.secondaryContainer,
+      child: OpenContainer(
+        transitionType: ContainerTransitionType.fadeThrough,
+        closedColor: colors.secondaryContainer,
+        middleColor: colors.surface,
+        openColor: colors.surface,
+        transitionDuration: const Duration(milliseconds: 350),
+        // The radius of the Card around it, so that the ink reaches its edges.
+        closedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        // The InkWell below takes the tap instead: OpenContainer reacts to it
+        // without any ink.
+        tappable: false,
+        closedBuilder: (context, openContainer) => SizedBox(
+          width: widget.width,
+          height: widget.height,
+          child: InkWell(
+            onTap: () => _open(openContainer),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(widget.name),
+                const SizedBox(height: 10),
+                SimpleCircularProgressBar(
+                  // The bar only looks at its values when it is created, so
+                  // new ones need a new bar.
+                  key: ValueKey((done, items.length)),
+                  backColor: colors.outline,
+                  progressColors: [colors.primary],
+                  mergeMode: true,
+                  size: 50,
+                  progressStrokeWidth: 5,
+                  backStrokeWidth: 5,
+                  // Guard against 0/0 when a member has no tasks
+                  maxValue: items.isEmpty ? 1 : items.length.toDouble(),
+                  animationDuration: 4,
+                  fullProgressColor: colors.error,
+                  onGetText: (_) => Text("$done/${items.length}"),
+                  valueNotifier: ValueNotifier(done.toDouble()),
+                ),
+              ],
+            ),
+          ),
+        ),
+        openBuilder: (context, _) => ChecklistPage(
+          title: widget.name,
+          roles: widget.roles,
+          items: items,
+          householdHasChores: widget.householdHasChores,
+        ),
+      ),
+    );
   }
 }

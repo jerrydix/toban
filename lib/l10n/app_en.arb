@@ -105,6 +105,15 @@
 
   "no_tasks_yet": "No tasks yet",
   "add_tasks_hint": "Add roles & chores in Settings",
+  "week_off": "{name} has the week off",
+  "@week_off": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "week_off_desc": "No chores this week. Time to relax!",
   "no_roles_yet": "No roles yet",
   "add_roles_hint": "Tap + to add a role or chore",
   "add_role": "Add Role",
