@@ -26,7 +26,7 @@ Afterwards nothing in the app or the pipeline uses Firebase.
 
 | Question | Answer |
 |---|---|
-| Address | `https://chores.jeremydix.com`, for both the web app and the backend. Today it leads to the live web app on Firebase, so until the switch the new server uses `https://chores-new.jeremydix.com` |
+| Address | `https://chores.jeremydix.com`, for both the web app and the backend. Goes to the new server right away: nobody uses the web app at the moment, and the old one stays at `chores-4725c.web.app` |
 | Existing accounts and WGs | All move over |
 | Sign-in | Email, Google, GitHub and OIDC. Apple stays off: it needs the paid developer membership |
 | Mail | Password resets come from `chores@jeremydix.com` |
@@ -151,10 +151,8 @@ How to set it up, update it and restore a backup:
 
 - One Docker image: PocketBase, `pb_migrations`, `pb_hooks` and the web app.
   GitHub tests and builds it after every push to `pocketbase` or `main`.
-- Runs under `chores-new.jeremydix.com` until the switch. The web app talks to
-  whichever server sent it, so the same image works under both addresses. Phone
-  builds get `--dart-define=BACKEND_URL=…`, and the providers get both return
-  addresses.
+- Runs under `chores.jeremydix.com` from the start. The installed phone apps do
+  not notice: they talk to Firebase directly.
 - PocketBase behind the reverse proxy with HTTPS. It trusts the visitor's address
   the proxy passes on. Otherwise its rate limit treats everybody as one user.
 - Password reset links open a page under `/_/`, the same path as the admin
@@ -175,11 +173,10 @@ How to set it up, update it and restore a backup:
 > or point it at the new release.
 
 1. Make Firestore read-only, so nothing is lost during the move.
-2. Export, import, compare.
+2. Empty the server of what was tried on it, then export, import, compare.
 3. Patch the old app one last time: a page saying where to get the new version.
-   Point `chores.jeremydix.com` to the new server, and change `APP_URL` and `TAG`
-   there.
-4. Release 3.0.0 for Android and iOS, then merge and publish the web app.
+4. Release 3.0.0 for Android and iOS, then merge. On the server, change `TAG` to
+   `latest` and update.
 5. Send the APK to everyone. It installs over the old app.
 
 **Way back:** make Firestore writable again, patch the notice away and point the

@@ -12,7 +12,7 @@ import { gunzipSync } from 'node:zlib';
 import { household, startServer, until } from './server.mjs';
 
 const HOME = '203.0.113.7';
-const APP_URL = 'https://chores-new.example.com';
+const APP_URL = 'https://chores.example.com';
 
 let server, dir, mails, mailServer;
 

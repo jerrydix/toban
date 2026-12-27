@@ -87,16 +87,16 @@ safe as the server.
 the list, then restore. Works on a new, empty server too: do steps 1 and 2 first.
 The administrator is the one from the backup afterwards.
 
-**Try the app against another server** before it goes live. On Android the test
+**Try the phone app** before it is released. On Android the test
 version is an app of its own, "Chores Test". On an iPhone it replaces the real
 one until that is installed again.
 
 ```bash
-flutter build apk --profile --target-platform android-arm64 --dart-define=BACKEND_URL=https://chores-new.jeremydix.com
+flutter build apk --profile --target-platform android-arm64
 ```
 
 ```bash
-flutter run --release --dart-define=BACKEND_URL=https://chores-new.jeremydix.com
+flutter run --release
 ```
 
 ## Sign-in providers
@@ -107,12 +107,10 @@ client ID and a secret, which you get by registering the app with the provider.
 The secrets stay in the database; never put them in this repo.
 
 They all ask for a return address (also called callback or redirect). It is
-always the same, and **not** the one PocketBase's own guide mentions. Until the
-switch, enter it for both addresses:
+always the same, and **not** the one PocketBase's own guide mentions:
 
 ```
 https://chores.jeremydix.com/api/chores/signed-in
-https://chores-new.jeremydix.com/api/chores/signed-in
 ```
 
 | | Where to register | Good to know |
