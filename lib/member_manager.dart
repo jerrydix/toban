@@ -1,10 +1,9 @@
 import 'dart:math';
 
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:week_of_year/date_week_extensions.dart';
-import 'data/user_repository.dart';
+import 'data/session.dart';
+import 'data/wg_repository.dart';
 import 'utils/chore_assigner.dart';
 import 'utils/chore_icons.dart';
 import 'utils/task_state.dart';
@@ -21,8 +20,6 @@ class MemberManager with ChangeNotifier {
   static final MemberManager _instance = MemberManager._internal();
   static MemberManager get instance => _instance;
 
-  var db = FirebaseFirestore.instance;
-  User? user = FirebaseAuth.instance.currentUser;
   String? userID;
   String currentWgID = "-1";
   int wgCW = -1;
@@ -30,11 +27,11 @@ class MemberManager with ChangeNotifier {
   String wgName = "-1";
   String username = "-1";
   int primaryIndex = -1;
-  // role → task → done, in the order set up in rolesConfig
+  // role → task → done, in the order of the roles
   TaskTicks tasks = {};
-  // role → task → icon (loaded from rolesConfig)
+  // role → task → icon (loaded from the roles)
   Map<String, Map<String, IconData?>> taskIcons = {};
-  // role → role icon (loaded from rolesConfig)
+  // role → role icon (loaded from the roles)
   Map<String, IconData?> roleIcons = {};
   List<String> primaryRoles = [];
   List<List<String>> otherRoles = [];
@@ -52,6 +49,19 @@ class MemberManager with ChangeNotifier {
   // signed out or left can tell that its result is no longer wanted.
   int _epoch = 0;
 
+  // Needed to change the settings of the WG and of the own membership.
+  String? _planId;
+  String? _memberId;
+
+  // The ticks as the server last reported them. [tasks] runs ahead of these
+  // while a change is on its way.
+  TaskTicks _savedTicks = {};
+
+  // Finishes with the last tick that is on its way. Ticks are sent one after
+  // the other: ticking and unticking quickly could otherwise arrive in the
+  // wrong order.
+  Future<void> _saving = Future.value();
+
   MemberManager._internal();
 
   /// Drops every cached field so the next fetch starts clean.
@@ -61,7 +71,6 @@ class MemberManager with ChangeNotifier {
   /// one and loads that user's WG instead of its own.
   void reset() {
     _epoch++;
-    user = null;
     userID = null;
     currentWgID = "-1";
     wgCW = -1;
@@ -80,17 +89,40 @@ class MemberManager with ChangeNotifier {
     active = true;
     noRepeatWindow = 1;
     algorithm = AssignmentAlgorithm.rotating;
+    _planId = null;
+    _memberId = null;
+    _savedTicks = {};
     notifyListeners();
   }
 
-  /// Follows the WG that `users/{uid}` points at, dropping everything cached
-  /// from the previous one. Without this, leaving or switching WG on another
+  /// Follows the WG that the user's account points at, dropping everything
+  /// cached from the previous one. Without this, leaving or switching WG on another
   /// device would leave this one loading the old household.
   void useWg(String? wgID) {
     final next = wgID ?? "-1";
     if (next == currentWgID) return;
     if (currentWgID != "-1" || memberCount != -1) reset();
     currentWgID = next;
+  }
+
+  /// The first load. Shows what this device saw last while the current state is
+  /// on its way, and keeps it if there is no connection.
+  Future<void> load() async {
+    final uid = Session.current?.id;
+    final wgID = Session.current?.wgId;
+    if (uid != null && wgID != null && memberCount == -1) {
+      final epoch = _epoch;
+      final known = await WgRepository.remembered(uid, wgID);
+      if (epoch != _epoch) return;
+      if (known != null) {
+        userID = uid;
+        currentWgID = wgID;
+        _show(known, _ticksFor(known, DateTime.now().weekOfYear));
+        reload();
+        return;
+      }
+    }
+    await fetchWGData();
   }
 
   /// Re-fetches everything and tells every open screen about it.
@@ -109,121 +141,119 @@ class MemberManager with ChangeNotifier {
   }
 
   Future<void> fetchWGData() async {
-    user = FirebaseAuth.instance.currentUser;
-    final uid = user?.uid;
-    if (uid == null) {
+    final account = Session.current;
+    if (account == null) {
       reset();
       return;
     }
+    final uid = account.id;
     // Belt and braces alongside reset() on sign-out: if the signed-in account
     // changed under us, never reuse the previous user's cached WG.
-    if (userID != null && userID != uid) {
-      reset();
-      user = FirebaseAuth.instance.currentUser;
-    }
+    if (userID != null && userID != uid) reset();
     userID = uid;
-    final epoch = _epoch;
-
     if (currentWgID == "-1") {
-      final fetchedID = await UserRepository.fetchWgId(uid);
-      if (epoch != _epoch) return;
-      if (fetchedID == null) {
+      if (account.wgId == null) {
         // No WG yet (or the user just left one) — nothing to load.
         memberCount = -1;
         return;
       }
-      currentWgID = fetchedID;
+      currentWgID = account.wgId!;
     }
     final wgID = currentWgID;
+    final epoch = _epoch;
 
-    // Fetch WG doc and members subcollection in parallel
-    final wgFuture = db.collection("wgs").doc(wgID).get();
-    final membersFuture = db
-        .collection("wgs")
-        .doc(wgID)
-        .collection("members")
-        .orderBy("memberID")
-        .get();
-    // Awaited further down. Until then a failure has no listener and would be
-    // reported as an unhandled exception on top of the one thrown there.
-    membersFuture.ignore();
-
-    final wgDoc = await wgFuture;
-    if (epoch != _epoch) return;
-    final wgData = wgDoc.data();
-    if (wgData == null) {
-      // The WG was deleted (e.g. the last other member left). Detach the user
-      // from it rather than null-crashing on every later read.
-      reset();
-      await UserRepository.clearWgId(uid);
+    WgData? data;
+    var online = true;
+    try {
+      // What was loaded while a tick was on its way may or may not include it.
+      // Showing that would make the tick jump back for a moment.
+      Future<void> saving;
+      do {
+        saving = _saving;
+        await saving;
+        data = await WgRepository.fetch(wgID);
+        if (epoch != _epoch) return;
+      } while (!identical(saving, _saving));
+    } catch (e) {
+      if (epoch != _epoch) return;
+      data = await WgRepository.remembered(uid, wgID);
+      if (epoch != _epoch) return;
+      if (data == null) rethrow;
+      debugPrint("Showing the WG as last seen: $e");
+      online = false;
+    }
+    if (data == null) {
+      // The WG is gone, or the user left it on another device. Finding out
+      // where they live now makes Wrapper show the right page.
+      await WgRepository.forget();
+      await Session.refresh();
       throw WgMissingException(wgID);
     }
-    wgCW = (wgData["cw"] as num?)?.toInt() ?? -1;
-    wgName = wgData["name"] as String;
-    noRepeatWindow = (wgData["noRepeatWindow"] as int?) ?? 1;
-    algorithm =
-        AssignmentAlgorithm.fromString(wgData["algorithmType"] as String?);
 
-    // Load role/task definitions and icon data from rolesConfig
+    // Every member's app notices a new week on its own. The server clears the
+    // ticks for the first one and leaves them alone for the others.
+    final currentWeek = DateTime.now().weekOfYear;
+    var ticks = _ticksFor(data, currentWeek);
+    if (online && data.week != currentWeek) {
+      try {
+        ticks = await WgRepository.startWeek(currentWeek);
+      } catch (e) {
+        debugPrint("Week rollover failed: $e");
+      }
+      if (epoch != _epoch) return;
+    }
+    _show(data, ticks);
+  }
+
+  /// The ticks in [data], or none if they are from another week.
+  static TaskTicks _ticksFor(WgData data, int week) =>
+      data.week == week ? data.ticks : const {};
+
+  void _show(WgData data, TaskTicks ticks) {
+    _planId = data.planId;
+    wgCW = DateTime.now().weekOfYear;
+    wgName = data.name;
+    noRepeatWindow = (data.plan["noRepeatWindow"] as num?)?.toInt() ?? 1;
+    algorithm =
+        AssignmentAlgorithm.fromString(data.plan["algorithm"] as String?);
+
+    // Load role/task definitions and icon data from the roles
     final Map<String, Map<String, IconData?>> iconMaps = {};
     final Map<String, IconData?> roleIconMap = {};
-    final rawConfig = wgData["rolesConfig"];
-    if (rawConfig is List) {
-      for (final roleEntry in rawConfig) {
-        final roleName = roleEntry["name"] as String;
-        roleIconMap[roleName] = storedIcon(roleEntry["iconCodePoint"] as int?);
-        iconMaps[roleName] = {};
-        final rawTasks = roleEntry["tasks"] as List?;
-        if (rawTasks != null) {
-          for (final taskEntry in rawTasks) {
-            final taskName = taskEntry["name"] as String;
-            iconMaps[roleName]![taskName] =
-                storedIcon(taskEntry["codePoint"] as int?);
-          }
-        }
-      }
+    for (final roleEntry in data.roles) {
+      final roleName = roleEntry["name"] as String;
+      roleIconMap[roleName] = storedIcon(roleEntry["iconCodePoint"] as int?);
+      iconMaps[roleName] = {
+        for (final taskEntry in roleEntry["tasks"] as List? ?? const [])
+          taskEntry["name"] as String:
+              storedIcon(taskEntry["codePoint"] as int?),
+      };
     }
     taskIcons = iconMaps;
     roleIcons = roleIconMap;
 
-    TaskTicks ticks = parseTaskTicks(wgData["tasks"]);
-
-    // Reset task completion if a new week has started. Every member's app
-    // reaches this independently, so the check and the write have to happen
-    // in one transaction or the first client back online can clobber ticks
-    // another member already made in the new week.
-    final currentWeek = DateTime.now().weekOfYear;
-    if (wgCW != currentWeek) {
-      ticks = await _resetTasksForNewWeek(wgID, currentWeek, ticks);
-      if (epoch != _epoch) return;
-      wgCW = currentWeek;
-    }
-
-    // Await the members fetch that was started in parallel with the WG doc fetch
-    final membersSnapshot = await membersFuture;
-    if (epoch != _epoch) return;
-
-    tasks = orderTicksByConfig(rawConfig, ticks);
+    _savedTicks = ticks;
+    tasks = orderTicksByConfig(data.roles, ticks);
 
     members = [];
     memberUids = [];
     int j = 0;
     primaryIndex = -1;
 
-    for (final doc in membersSnapshot.docs) {
-      final data = doc.data();
-      final currentID = (data["uid"] as String?) ?? doc.id;
-      final currentName = data["username"] as String? ?? currentID;
+    for (final member in data.members) {
+      final currentID = member["user"] as String;
+      final currentName = member["name"] as String? ?? currentID;
 
       if (currentID == userID) {
+        _memberId = member["id"] as String;
         username = currentName;
-        active = data["active"] as bool? ?? true;
+        active = member["active"] as bool? ?? true;
         if (active) {
           primaryIndex = j;
         }
         continue;
       }
-      if (data["active"] as bool? ?? false) {
+      if (member["active"] as bool? ?? false) {
         members.add(currentName);
         memberUids.add(currentID);
         j++;
@@ -232,38 +262,46 @@ class MemberManager with ChangeNotifier {
     memberCount = active ? members.length + 1 : members.length;
 
     // Assign roles via ChoreAssigner
-    _recomputeAssignments(currentWeek);
+    _recomputeAssignments(wgCW);
   }
 
-  /// Clears every task tick and stamps the new week, atomically.
+  /// Ticks or unticks chores: at once on this screen, then on the server.
   ///
-  /// Returns the task map that ended up in Firestore — which may be another
-  /// client's reset rather than ours if they got there first.
-  Future<TaskTicks> _resetTasksForNewWeek(
-    String wgID,
-    int currentWeek,
-    TaskTicks fallback,
-  ) async {
-    final ref = db.collection("wgs").doc(wgID);
-    try {
-      return await db.runTransaction((tx) async {
-        final snap = await tx.get(ref);
-        final data = snap.data();
-        if (data == null) return fallback;
-        final current = parseTaskTicks(data["tasks"]);
-        // Another member already rolled the week over; keep their state.
-        if (data["cw"] == currentWeek) return current;
-        final cleared = {
-          for (final role in current.entries)
-            role.key: {for (final task in role.value.keys) task: false},
-        };
-        tx.update(ref, {"cw": currentWeek, "tasks": cleared});
-        return cleared;
-      });
-    } on FirebaseException catch (e) {
-      debugPrint("Week rollover failed: ${e.message}");
-      return fallback;
+  /// Returns whether that worked. If not, the ticks are back to what they were.
+  Future<bool> setTicks(TaskTicks changes) async {
+    for (final role in changes.entries) {
+      for (final task in role.value.entries) {
+        if (tasks[role.key]?.containsKey(task.key) ?? false) {
+          tasks[role.key]![task.key] = task.value;
+        }
+      }
     }
+
+    final epoch = _epoch;
+    var saved = true;
+    final saving = _saving.then((_) async {
+      // Left the WG or signed out before it was this one's turn.
+      if (epoch != _epoch) return;
+      try {
+        final ticks = await WgRepository.setTicks(changes);
+        if (epoch == _epoch) _savedTicks = ticks;
+      } catch (e) {
+        debugPrint("Saving ticks failed: $e");
+        saved = false;
+      }
+    });
+    _saving = saving;
+    await saving;
+
+    // Not while another one is on its way: it would jump back until then.
+    if (epoch == _epoch && identical(saving, _saving)) {
+      for (final role in tasks.entries) {
+        role.value.updateAll(
+            (task, _) => _savedTicks[role.key]?[task] ?? false);
+      }
+      notifyListeners();
+    }
+    return saved;
   }
 
   /// Uids of everyone sharing the work, in member-slot order.
@@ -301,24 +339,19 @@ class MemberManager with ChangeNotifier {
     }
   }
 
+  /// Throws when it cannot be saved, and then changes nothing.
   Future<void> updateAlgorithm(AssignmentAlgorithm value) async {
+    final epoch = _epoch;
+    await WgRepository.setAlgorithm(_planId!, value.name);
+    if (epoch != _epoch) return;
     algorithm = value;
     _recomputeAssignments(DateTime.now().weekOfYear);
     notifyListeners();
-    await db.collection("wgs").doc(currentWgID).update({
-      "algorithmType": value.toFirestoreString(),
-    });
   }
 
+  /// Throws when it cannot be saved, and then changes nothing.
   Future<void> updateActive(bool value) async {
-    active = value;
-    notifyListeners();
-    await db
-        .collection("wgs")
-        .doc(currentWgID)
-        .collection("members")
-        .doc(userID)
-        .update({"active": value});
+    await WgRepository.setActive(_memberId!, value);
     // Re-fetch so memberCount, primaryIndex and role assignments reflect
     // the new availability instead of staying stale until a manual refresh.
     await reload();

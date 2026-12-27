@@ -135,6 +135,26 @@ class AppLocalizationsDe extends AppLocalizations {
       'Etwas ist schiefgelaufen. Bitte versuche es erneut.';
 
   @override
+  String get no_connection => 'Keine Verbindung zum Server.';
+
+  @override
+  String get not_saved =>
+      'Nicht gespeichert. Bitte prüfe deine Verbindung und versuche es erneut.';
+
+  @override
+  String get wrong_login => 'E-Mail-Adresse oder Passwort ist falsch.';
+
+  @override
+  String get email_taken =>
+      'Mit dieser E-Mail-Adresse gibt es schon ein Konto.';
+
+  @override
+  String get email_invalid => 'Bitte gib eine gültige E-Mail-Adresse ein.';
+
+  @override
+  String get password_short => 'Das Passwort braucht mindestens 8 Zeichen.';
+
+  @override
   String get garbage => 'Müllmeister';
 
   @override

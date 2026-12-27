@@ -1,10 +1,9 @@
 import 'package:chores/user_auth/widgets/provider_buttons.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/user_auth/widgets/form_container.dart';
 import 'package:chores/user_auth/auth_flow.dart';
 import 'package:chores/user_auth/pages/signup.dart';
-import 'package:chores/data/providers/authentication_provider.dart';
+import 'package:chores/data/session.dart';
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import '../../l10n/app_localizations.dart';
@@ -45,12 +44,12 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _resetPassword() async {
     final errorColor = Theme.of(context).colorScheme.error;
+    final loc = AppLocalizations.of(context)!;
     try {
-      await AuthenticationProvider(FirebaseAuth.instance)
-          .sendPasswordResetEmail(_emailResetController.text.trim());
+      await Session.requestPasswordReset(_emailResetController.text.trim());
     } catch (e) {
       debugPrint('Password reset failed: $e');
-      showAuthError(e, errorColor);
+      showAuthError(authErrorMessage(e, loc), errorColor);
     }
   }
 
@@ -282,7 +281,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _signIn() => runAuthFlow(
       context,
-      () => AuthenticationProvider(FirebaseAuth.instance).signIn(
+      () => Session.signIn(
           email: _emailController.text.trim(),
           password: _passwordController.text));
 }

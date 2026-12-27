@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:chores/member_manager.dart';
+import 'package:chores/widgets/load_failed.dart';
 import 'package:flutter/material.dart';
 import 'package:data_table_2/data_table_2.dart';
 import 'package:quiver/time.dart';
@@ -61,7 +62,12 @@ class _HomePageState extends State<HomePage> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError && firstLoad) {
-                  return Text('Error: ${snapshot.error}');
+                  return LoadFailed(
+                      error: snapshot.error,
+                      onRetry: () => setState(() {
+                            MemberManager.instance.dataFuture =
+                                MemberManager.instance.load();
+                          }));
                 }
                 if (firstLoad) {
                   // No WG data (e.g. the user just left one) — nothing to draw,

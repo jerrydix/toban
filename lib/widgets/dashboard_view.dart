@@ -1,9 +1,7 @@
 import 'package:chores/member_manager.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../data/wg_repository.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/task_state.dart';
 import '../widgets/secondary_card.dart';
@@ -195,12 +193,8 @@ class _DashboardViewState extends State<DashboardView> {
                                             task: value,
                                         },
                                     };
-                                    setState(() {
-                                      for (final role in changes.entries) {
-                                        tasks[role.key]?.addAll(role.value);
-                                      }
-                                    });
                                     _saveTicks(changes);
+                                    setState(() {});
                                   },
                             secondary: const Icon(Icons.done_all),
                             value: value,
@@ -258,13 +252,11 @@ class _DashboardViewState extends State<DashboardView> {
               value: done,
               onChanged: (value) {
                 if (value == null) return;
-                setItem(() {
-                  tasks[role]![taskName] = value;
-                });
-                _syncAllTasksDone();
                 _saveTicks({
                   role: {taskName: value}
                 });
+                setItem(() {});
+                _syncAllTasksDone();
               },
             );
           },
@@ -356,15 +348,15 @@ class _DashboardViewState extends State<DashboardView> {
     super.dispose();
   }
 
+  /// [tasks] already has the changes when this returns, and loses them again if
+  /// they cannot be saved.
   Future<void> _saveTicks(TaskTicks changes) async {
-    final wgID = MemberManager.instance.currentWgID;
-    // Skip (rather than crash) when the WG no longer exists, e.g. when this
-    // view is disposed right after the user left the WG.
-    if (wgID == "-1") return;
-    try {
-      await WgRepository.setTicks(wgID, changes);
-    } on FirebaseException catch (e) {
-      debugPrint("Failed to save task state: ${e.message}");
-    }
+    // The user may be on another page by the time it fails.
+    final messenger = ScaffoldMessenger.of(context);
+    final loc = AppLocalizations.of(context)!;
+    if (await MemberManager.instance.setTicks(changes)) return;
+    messenger
+      ..hideCurrentSnackBar() // one is enough for several failed ticks
+      ..showSnackBar(SnackBar(content: Text(loc.not_saved)));
   }
 }

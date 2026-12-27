@@ -1,43 +1,41 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:pocketbase/pocketbase.dart';
 
+import '../data/backend.dart';
+import '../l10n/app_localizations.dart';
 import '../utils/busy.dart';
 
-/// Error codes that only mean the user backed out of a sign-in window.
-const _cancelledCodes = {
-  'canceled',
-  'user-cancelled',
-  'web-context-canceled',
-  'popup-closed-by-user',
-  'cancelled-popup-request',
-};
+/// The text to show for a failed sign-in or sign-up.
+String authErrorMessage(Object error, AppLocalizations loc) {
+  if (isUnreachable(error)) return loc.no_connection;
+  if (error is! ClientException) return loc.something_wrong;
 
-/// The text to show for a failed sign-in, or null when the user cancelled it
-/// themselves and there is nothing to report.
-String? authErrorMessage(Object error) {
-  if (error is GoogleSignInException) {
-    if (error.code == GoogleSignInExceptionCode.canceled) return null;
-    return "Google sign-in failed: ${error.description ?? error.code.name}";
+  // What is wrong with which field, if the server says so. Signing in with a
+  // wrong password is the one case where it deliberately does not.
+  final fields = error.response['data'];
+  if (fields is Map && fields.isNotEmpty) {
+    final MapEntry(key: field, value: problem) = fields.entries.first;
+    final code = problem is Map ? problem['code'] : null;
+    if (field == 'email' && code == 'validation_not_unique') {
+      return loc.email_taken;
+    }
+    if (field == 'password' && code == 'validation_min_text_constraint') {
+      return loc.password_short;
+    }
+    if (field == 'email') return loc.email_invalid;
+    if (field == 'password' || field == 'identity') return loc.wrong_login;
+    return loc.something_wrong;
   }
-  if (error is FirebaseException) {
-    if (_cancelledCodes.contains(error.code)) return null;
-    return error.message ?? error.code;
-  }
-  return error.toString();
+  return error.statusCode == 400 ? loc.wrong_login : loc.something_wrong;
 }
 
-void showAuthError(Object error, Color color) {
-  final message = authErrorMessage(error);
-  if (message == null) return;
-  Fluttertoast.showToast(
-    msg: message,
-    textColor: color,
-    gravity: ToastGravity.CENTER,
-    toastLength: Toast.LENGTH_LONG,
-  );
-}
+void showAuthError(String message, Color color) => Fluttertoast.showToast(
+      msg: message,
+      textColor: color,
+      gravity: ToastGravity.CENTER,
+      toastLength: Toast.LENGTH_LONG,
+    );
 
 /// Runs one sign-in or sign-up attempt behind a spinner.
 ///
@@ -50,18 +48,17 @@ Future<void> runAuthFlow(
 ) async {
   final navigator = Navigator.of(context);
   final errorColor = Theme.of(context).colorScheme.error;
+  final loc = AppLocalizations.of(context)!;
 
   try {
     await runWithSpinner(context, signIn);
   } catch (e) {
     debugPrint('Sign-in failed: $e');
-    showAuthError(e, errorColor);
-    // Stay on the page so the user can correct and retry — unless the account
-    // is signed in and only a later step failed. Wrapper has moved on by then.
-    if (FirebaseAuth.instance.currentUser == null) return;
+    showAuthError(authErrorMessage(e, loc), errorColor);
+    return; // Stay on the page so the user can correct and retry.
   }
 
   // Unwind to the root route, where Wrapper lives: it has already seen the new
-  // auth state and shows WGSelection or NavBar.
+  // session and shows WGSelection or NavBar.
   navigator.popUntil((route) => route.isFirst);
 }

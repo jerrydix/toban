@@ -132,6 +132,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get something_wrong => '出了点问题，请重试。';
 
   @override
+  String get no_connection => '无法连接到服务器。';
+
+  @override
+  String get not_saved => '未保存。请检查网络连接后重试。';
+
+  @override
+  String get wrong_login => '邮箱或密码错误。';
+
+  @override
+  String get email_taken => '该邮箱已注册账号。';
+
+  @override
+  String get email_invalid => '请输入有效的邮箱地址。';
+
+  @override
+  String get password_short => '密码至少需要 8 个字符。';
+
+  @override
   String get garbage => '垃圾负责人';
 
   @override

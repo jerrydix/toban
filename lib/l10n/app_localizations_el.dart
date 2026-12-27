@@ -136,6 +136,26 @@ class AppLocalizationsEl extends AppLocalizations {
   String get something_wrong => 'Κάτι πήγε στραβά. Δοκίμασε ξανά.';
 
   @override
+  String get no_connection => 'Δεν υπάρχει σύνδεση με τον διακομιστή.';
+
+  @override
+  String get not_saved =>
+      'Δεν αποθηκεύτηκε. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.';
+
+  @override
+  String get wrong_login => 'Λάθος διεύθυνση email ή κωδικός.';
+
+  @override
+  String get email_taken =>
+      'Υπάρχει ήδη λογαριασμός με αυτή τη διεύθυνση email.';
+
+  @override
+  String get email_invalid => 'Γράψε μια έγκυρη διεύθυνση email.';
+
+  @override
+  String get password_short => 'Ο κωδικός χρειάζεται τουλάχιστον 8 χαρακτήρες.';
+
+  @override
   String get garbage => 'Μάστρος σκουπιδιών';
 
   @override

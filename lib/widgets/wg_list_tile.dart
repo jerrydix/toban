@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:simple_circular_progress_bar/simple_circular_progress_bar.dart';
 
@@ -9,16 +8,14 @@ class WGListTile extends StatefulWidget {
   final String name;
   final int count;
   final int maxMembers;
-  final String uid;
-  final String username;
+  final String id;
 
   const WGListTile(
       {super.key,
       required this.name,
       required this.count,
       required this.maxMembers,
-      required this.uid,
-      required this.username});
+      required this.id});
 
   @override
   State<StatefulWidget> createState() => _WGListTileState();
@@ -28,19 +25,13 @@ class _WGListTileState extends State<WGListTile> {
   bool _joining = false;
 
   Future<void> _join() async {
-    final auth = FirebaseAuth.instance;
-    final uid = auth.currentUser?.uid;
-    if (uid == null || _joining) return;
+    if (_joining) return;
 
     setState(() => _joining = true);
     // null: the join itself failed, e.g. without a connection.
     JoinResult? result;
     try {
-      result = await WgRepository.join(
-        wgID: widget.uid,
-        uid: uid,
-        username: widget.username,
-      );
+      result = await WgRepository.join(widget.id);
     } catch (e) {
       debugPrint('Joining WG failed: $e');
     }
@@ -62,8 +53,8 @@ class _WGListTileState extends State<WGListTile> {
       return;
     }
 
-    // Nothing to navigate: Wrapper watches users/{uid} and replaces
-    // WGSelection with NavBar as soon as the join lands in the document.
+    // Nothing to navigate: Wrapper follows the session, which now has a WG, and
+    // replaces WGSelection with NavBar.
   }
 
   @override
@@ -99,8 +90,8 @@ class _WGListTileState extends State<WGListTile> {
             width: 15,
           ),
           ElevatedButton(
-            // The capacity check that matters happens inside the join
-            // transaction; this only keeps a full WG from looking tappable.
+            // The capacity check that matters happens on the server; this only
+            // keeps a full WG from looking tappable.
             onPressed:
                 _joining || widget.count >= widget.maxMembers ? null : _join,
             child: _joining

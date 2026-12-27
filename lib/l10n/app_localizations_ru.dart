@@ -133,6 +133,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String get something_wrong => 'Что-то пошло не так. Попробуйте ещё раз.';
 
   @override
+  String get no_connection => 'Нет соединения с сервером.';
+
+  @override
+  String get not_saved =>
+      'Не сохранено. Проверьте соединение и попробуйте ещё раз.';
+
+  @override
+  String get wrong_login => 'Неверный адрес эл. почты или пароль.';
+
+  @override
+  String get email_taken => 'Аккаунт с этим адресом эл. почты уже существует.';
+
+  @override
+  String get email_invalid => 'Введите действительный адрес эл. почты.';
+
+  @override
+  String get password_short => 'Пароль должен содержать не менее 8 символов.';
+
+  @override
   String get garbage => 'Мусорщик';
 
   @override

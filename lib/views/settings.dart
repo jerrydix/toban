@@ -1,10 +1,9 @@
 import 'package:chores/member_manager.dart';
-import 'package:chores/data/providers/authentication_provider.dart';
+import 'package:chores/data/session.dart';
 import 'package:chores/utils/notification_list.dart';
 import 'package:chores/data/userprefs.dart';
 import 'package:chores/utils/chore_assigner.dart';
 import 'package:chores/views/role_task_settings.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:settings_ui/settings_ui.dart';
@@ -398,17 +397,13 @@ class _SettingsState extends State<Settings> {
                 },
                 child: Text(AppLocalizations.of(context)!.cancel)),
             TextButton(
-                onPressed: () async {
+                onPressed: () {
                   // Unwind to the root route instead of pushing a login
                   // page over everything: Wrapper lives there and shows the
                   // login page itself once the session is gone. This closes
                   // the confirmation dialog on the way.
                   Navigator.of(context).popUntil((route) => route.isFirst);
-                  await AuthenticationProvider(FirebaseAuth.instance).signOut();
-                  // MemberManager is a singleton: without this the next
-                  // account to sign in on this device would keep the previous
-                  // user's cached WG and load their household.
-                  MemberManager.instance.reset();
+                  Session.signOut();
                 },
                 child: Text(AppLocalizations.of(context)!.confirm)),
           ],
@@ -686,26 +681,17 @@ class _SettingsState extends State<Settings> {
                 child: Text(AppLocalizations.of(context)!.cancel)),
             TextButton(
                 onPressed: () async {
-                  final manager = MemberManager.instance;
-                  final uid = FirebaseAuth.instance.currentUser?.uid;
-                  if (uid == null) return;
-
                   final navigator = Navigator.of(context);
                   final messenger = ScaffoldMessenger.of(context);
                   final failed = AppLocalizations.of(context)!.something_wrong;
                   try {
-                    await runWithSpinner(
-                        context,
-                        () => WgRepository.leave(
-                            wgID: manager.currentWgID, uid: uid));
+                    await runWithSpinner(context, WgRepository.leave);
                   } catch (e) {
                     debugPrint('Leaving the WG failed: $e');
                     messenger.showSnackBar(SnackBar(content: Text(failed)));
                     return;
                   }
 
-                  // Drop every cached field so the next fetch reloads cleanly.
-                  manager.reset();
                   // Close the dialog and the settings: Wrapper, underneath,
                   // has already switched to WGSelection.
                   navigator.popUntil((route) => route.isFirst);
@@ -798,9 +784,10 @@ class _SettingsState extends State<Settings> {
                   default:
                     algo = AssignmentAlgorithm.rotating;
                 }
-                await MemberManager.instance.updateAlgorithm(algo);
+                final saved =
+                    await _save(MemberManager.instance.updateAlgorithm(algo));
                 if (!ctx.mounted) return;
-                setState(() => _algorithm = selection);
+                if (saved) setState(() => _algorithm = selection);
                 Navigator.of(ctx).pop();
               },
               child: Text(loc.confirm),
@@ -809,6 +796,20 @@ class _SettingsState extends State<Settings> {
         ),
       ),
     );
+  }
+
+  /// Waits for [change] and tells the user if it could not be saved.
+  Future<bool> _save(Future<void> change) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final loc = AppLocalizations.of(context)!;
+    try {
+      await change;
+      return true;
+    } catch (e) {
+      debugPrint('Saving a setting failed: $e');
+      messenger.showSnackBar(SnackBar(content: Text(loc.not_saved)));
+      return false;
+    }
   }
 
   Future<void> openRoleTaskSettings() async {
@@ -853,8 +854,9 @@ class _SettingsState extends State<Settings> {
                 leading: currentActiveIcon,
                 title: Text(AppLocalizations.of(context)!.active),
                 onToggle: (bool value) async {
-                  await MemberManager.instance.updateActive(value);
-                  if (!mounted) return;
+                  final saved =
+                      await _save(MemberManager.instance.updateActive(value));
+                  if (!saved || !mounted) return;
                   await _syncReminders();
                   if (!context.mounted) return;
                   setState(() {

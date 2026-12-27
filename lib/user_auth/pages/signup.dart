@@ -1,15 +1,11 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:chores/data/providers/authentication_provider.dart';
+import 'package:chores/data/session.dart';
 import 'package:chores/user_auth/widgets/form_container.dart';
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth_flow.dart';
 import '../widgets/provider_buttons.dart';
-import 'package:chores/data/user_repository.dart';
-
-
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -172,24 +168,10 @@ class _SignUpPageState extends State<SignUpPage> {
     ),);
   }
 
-  Future<void> _signUp() {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-    // Housemates see this name in the rota, so never leave it blank.
-    final typedName = _usernameController.text.trim();
-    final username = typedName.isEmpty ? email.split('@').first : typedName;
-
-    return runAuthFlow(context, () async {
-      final credential = await AuthenticationProvider(FirebaseAuth.instance)
-          .signUp(email: email, password: password);
-      final user = credential.user!;
-      await UserRepository.createUserDoc(user.uid, username);
-      try {
-        await user.updateDisplayName(username);
-      } catch (e) {
-        // Only a copy: the app reads the name from the document above.
-        debugPrint('Setting the display name failed: $e');
-      }
-    });
-  }
+  Future<void> _signUp() => runAuthFlow(
+      context,
+      () => Session.signUp(
+          name: _usernameController.text.trim(),
+          email: _emailController.text.trim(),
+          password: _passwordController.text));
 }

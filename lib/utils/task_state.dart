@@ -1,7 +1,7 @@
 /// role → chore → done.
 typedef TaskTicks = Map<String, Map<String, bool>>;
 
-/// Reads the `tasks` field of a WG document, tolerating malformed entries.
+/// Reads the `ticks` field of a WG plan, tolerating malformed entries.
 TaskTicks parseTaskTicks(Object? raw) => {
       if (raw is Map)
         for (final role in raw.entries)
@@ -12,16 +12,15 @@ TaskTicks parseTaskTicks(Object? raw) => {
             },
     };
 
-/// Arranges [ticks] in the order the household set up in `rolesConfig`.
+/// Arranges [ticks] in the order the household set up in its roles.
 ///
-/// Firestore maps have no defined key order — Android, iOS and web each hand
-/// the same document back differently. The assigners work by role position, so
-/// taking the order from the map gave housemates on different platforms
-/// different rotas (and ignored the order chosen in the settings).
+/// The assigners work by role position, so the order has to be the same on
+/// every device. That of the ticks is not reliable.
 ///
-/// The config also decides which roles exist: a leftover entry in `tasks`
-/// must not turn into a role somebody gets assigned. WGs from before
-/// `rolesConfig` existed fall back to alphabetical order.
+/// The config also decides which roles exist: a leftover entry in the ticks
+/// must not turn into a role somebody gets assigned. WGs that have ticks but no
+/// roles, which old versions of the app could leave behind, fall back to
+/// alphabetical order.
 TaskTicks orderTicksByConfig(Object? rolesConfig, TaskTicks ticks) {
   if (rolesConfig is! List || rolesConfig.isEmpty) {
     return {

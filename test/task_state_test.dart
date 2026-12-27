@@ -1,5 +1,4 @@
 import 'package:chores/utils/task_state.dart';
-import 'package:chores/views/role_task_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> role(String name, List<String> tasks) => {
@@ -66,47 +65,6 @@ void main() {
       });
       expect(ordered.keys, ['a', 'b']);
       expect(ordered['b']!.keys, ['1', '2']);
-    });
-  });
-
-  group('carryOverTicks', () {
-    test('keeps ticks through renames of the role and the chore', () {
-      final list = TaskList(title: 'Kitchen', items: [
-        TaskItem('stove', null),
-        TaskItem('fridge', null),
-      ]);
-      list.title = 'Cooking area';
-      list.items.first.label = 'hob';
-      list.items.add(TaskItem('new chore', null));
-
-      expect(
-          carryOverTicks([
-            list
-          ], {
-            'Kitchen': {'stove': true, 'fridge': false, 'deleted': true}
-          }),
-          {
-            'Cooking area': {'hob': true, 'fridge': false, 'new chore': false},
-          });
-    });
-
-    test('swapping two names swaps their ticks', () {
-      final a = TaskList(title: 'A', items: [TaskItem('x', null)]);
-      final b = TaskList(title: 'B', items: [TaskItem('x', null)]);
-      a.title = 'B';
-      b.title = 'A';
-      expect(
-          carryOverTicks([
-            a,
-            b
-          ], {
-            'A': {'x': true},
-            'B': {'x': false}
-          }),
-          {
-            'B': {'x': true},
-            'A': {'x': false},
-          });
     });
   });
 }

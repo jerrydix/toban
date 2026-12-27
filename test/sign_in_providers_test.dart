@@ -1,45 +1,9 @@
-import 'package:chores/data/providers/authentication_provider.dart';
-import 'package:chores/data/sign_in_options.dart';
 import 'package:chores/user_auth/widgets/auth_button.dart';
 import 'package:chores/user_auth/widgets/provider_buttons.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _FakeCredential extends Fake implements UserCredential {}
-
-/// Keeps what the app asked for instead of opening a sign-in window.
-class _FakeAuth extends Fake implements FirebaseAuth {
-  AuthProvider? requested;
-
-  @override
-  Future<UserCredential> signInWithProvider(AuthProvider provider) async {
-    requested = provider;
-    return _FakeCredential();
-  }
-}
-
 void main() {
-  test('Apple is asked for the name and email address', () async {
-    final auth = _FakeAuth();
-    await AuthenticationProvider(auth).signInWithApple();
-    final provider = auth.requested! as AppleAuthProvider;
-    expect(provider.providerId, 'apple.com');
-    expect(provider.scopes, ['email', 'name']);
-  });
-
-  test('so is the OpenID Connect provider', () async {
-    final auth = _FakeAuth();
-    await AuthenticationProvider(auth).signInWithOidc();
-    final provider = auth.requested! as OAuthProvider;
-    expect(provider.providerId, oidcProviderId);
-    expect(provider.scopes, ['email', 'profile']);
-  });
-
-  test('the provider ID has the form Firebase requires', () {
-    expect(oidcProviderId, matches(RegExp(r'^oidc\.[a-z0-9.-]+$')));
-  });
-
   for (final (apple, oidc, names) in [
     (false, false, ['Google', 'GitHub']),
     (true, false, ['Google', 'GitHub', 'Apple']),

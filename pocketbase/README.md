@@ -18,4 +18,12 @@ node --test pocketbase/tests/*.test.mjs    # about 5 seconds
 pocketbase/bin/pocketbase serve            # http://127.0.0.1:8090, dashboard at /_/
 ```
 
+To use the app with it, or to test the app against it (the tests start their own
+server):
+
+```bash
+flutter run -d chrome --dart-define=BACKEND_URL=http://127.0.0.1:8090
+flutter test
+```
+
 Once a migration has run on the server, don't edit it. Add a new file instead.

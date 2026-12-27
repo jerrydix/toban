@@ -16,7 +16,6 @@ enum AssignmentAlgorithm {
     }
   }
 
-  String toFirestoreString() => name;
 }
 
 /// Abstract base for all role-assignment strategies.

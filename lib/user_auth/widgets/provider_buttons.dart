@@ -1,9 +1,6 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../data/providers/authentication_provider.dart';
-import '../../data/sign_in_options.dart';
-import '../../data/user_repository.dart';
+import '../../data/session.dart';
 import '../auth_flow.dart';
 import 'auth_button.dart';
 
@@ -12,22 +9,7 @@ class ProviderButtons extends StatelessWidget {
   final bool apple;
   final bool oidc;
 
-  const ProviderButtons({
-    super.key,
-    this.apple = appleSignInEnabled,
-    this.oidc = oidcSignInEnabled,
-  });
-
-  Future<void> _signIn(
-    BuildContext context,
-    Future<UserCredential> Function(AuthenticationProvider auth) signIn,
-  ) =>
-      runAuthFlow(context, () async {
-        final credential =
-            await signIn(AuthenticationProvider(FirebaseAuth.instance));
-        // Creates users/{uid} on the first sign-in.
-        await UserRepository.ensureUserDoc(credential.user!);
-      });
+  const ProviderButtons({super.key, this.apple = false, this.oidc = false});
 
   @override
   Widget build(BuildContext context) {
@@ -40,16 +22,12 @@ class ProviderButtons extends StatelessWidget {
     // Four full-size buttons don't fit next to each other on a phone.
     final compact = apple && oidc;
 
-    AuthButton button(
-      String name,
-      Widget icon,
-      Future<UserCredential> Function(AuthenticationProvider auth) signIn,
-    ) =>
-        AuthButton(
+    AuthButton button(String name, Widget icon, String provider) => AuthButton(
           name: name,
           icon: icon,
           padding: compact ? 14 : 20,
-          onTap: () => _signIn(context, signIn),
+          onTap: () =>
+              runAuthFlow(context, () => Session.signInWith(provider)),
         );
 
     return Wrap(
@@ -58,15 +36,15 @@ class ProviderButtons extends StatelessWidget {
       runSpacing: 12,
       children: [
         button('Google', Image.asset('assets/google_logo.png', height: 40),
-            (auth) => auth.signInWithGoogle()),
+            'google'),
         button('GitHub', Image.asset(githubLogo, height: 40),
-            (auth) => auth.signInWithGitHub()),
+            'github'),
         if (apple)
           button('Apple', Icon(Icons.apple, size: 40, color: iconColor),
-              (auth) => auth.signInWithApple()),
+              'apple'),
         if (oidc)
           button('SSO', Icon(Icons.key, size: 40, color: iconColor),
-              (auth) => auth.signInWithOidc()),
+              'oidc'),
       ],
     );
   }

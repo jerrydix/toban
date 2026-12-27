@@ -1,4 +1,5 @@
 import 'package:chores/widgets/dashboard_view.dart';
+import 'package:chores/widgets/load_failed.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/member_manager.dart';
 
@@ -16,10 +17,15 @@ class _DashboardState extends State<Dashboard> {
   @override
   void initState() {
     super.initState();
-    _manager.dataFuture = _manager.fetchWGData();
+    _load();
     // Phones keep the app in memory for days. Without this it reopens on a
     // Monday still showing last week's roles and ticks.
     _lifecycle = AppLifecycleListener(onResume: _manager.reload);
+  }
+
+  // With braces: setState refuses a function that returns a future.
+  void _load() {
+    _manager.dataFuture = _manager.load();
   }
 
   @override
@@ -46,7 +52,8 @@ class _DashboardState extends State<Dashboard> {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError && firstLoad) {
-              return Center(child: Text('Error: ${snapshot.error}'));
+              return LoadFailed(
+                  error: snapshot.error, onRetry: () => setState(_load));
             }
             return DashboardView(
               tasks: _manager.tasks,

@@ -135,6 +135,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get something_wrong => 'Something went wrong. Please try again.';
 
   @override
+  String get no_connection => 'No connection to the server.';
+
+  @override
+  String get not_saved =>
+      'Not saved. Please check your connection and try again.';
+
+  @override
+  String get wrong_login => 'Wrong email address or password.';
+
+  @override
+  String get email_taken =>
+      'There is already an account with this email address.';
+
+  @override
+  String get email_invalid => 'Please enter a valid email address.';
+
+  @override
+  String get password_short => 'The password needs at least 8 characters.';
+
+  @override
   String get garbage => 'Garbage Master';
 
   @override

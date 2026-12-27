@@ -1,0 +1,513 @@
+@TestOn('vm')
+library;
+
+import 'dart:async';
+
+import 'package:chores/data/backend.dart';
+import 'package:chores/data/session.dart';
+import 'package:chores/data/wg_repository.dart';
+import 'package:chores/l10n/app_localizations_en.dart';
+import 'package:chores/member_manager.dart';
+import 'package:chores/user_auth/auth_flow.dart';
+import 'package:chores/utils/chore_assigner.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'server.dart';
+
+// The app's data code against a real server:
+//
+//   pocketbase/fetch.sh          (once)
+//   flutter test test/backend
+
+const roles = [
+  {
+    'name': 'Zeta',
+    'tasks': [
+      {'name': 'z1'},
+      {'name': 'z2'}
+    ]
+  },
+  {
+    'name': 'Alpha',
+    'tasks': [
+      {'name': 'a1'}
+    ]
+  },
+];
+
+void main() {
+  // Real time instead of the simulated one of widget tests.
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
+  final loc = AppLocalizationsEn();
+  final manager = MemberManager.instance;
+  late TestServer server;
+  setUpAll(() async => server = await TestServer.start());
+  tearDownAll(() => server.stop());
+  setUp(() => server.newDevice());
+
+  Future<String> createWg() async => (await WgRepository.create(
+      name: unique('Flat'), week: thisWeek, roles: roles))!;
+
+  group('session', () {
+    test('survives closing the app, until signing out', () async {
+      final me = await server.signUp('Ann');
+      expect(me.name, 'Ann');
+      expect(me.wgId, isNull);
+      await server.openApp();
+      expect(Session.current, me);
+      Session.signOut();
+      expect(Session.current, isNull);
+      await pumpEventQueue();
+      await server.openApp();
+      expect(Session.current, isNull);
+    });
+
+    test('signing up and in reports what is wrong', () async {
+      await server.signUp('Ann');
+      final email = pb.authStore.record!.get<String>('email');
+      Session.signOut();
+      Future<String> error(Future<void> attempt) async {
+        try {
+          await attempt;
+        } catch (e) {
+          return authErrorMessage(e, loc);
+        }
+        return 'no error';
+      }
+
+      Future<String> signUp(String email, String password) => error(
+          Session.signUp(name: 'X', email: email, password: password));
+      expect(await signUp(email, password), loc.email_taken);
+      expect(await signUp('x@example.com', 'short'), loc.password_short);
+      expect(await signUp('x@example.com', ''), loc.wrong_login);
+      expect(await signUp('nonsense', password), loc.email_invalid);
+      expect(await error(Session.signIn(email: email, password: 'wrong-one')),
+          loc.wrong_login);
+      expect(await error(Session.signIn(email: '', password: '')),
+          loc.wrong_login);
+      expect(await error(Session.requestPasswordReset('nonsense')),
+          loc.email_invalid);
+      expect(Session.current, isNull);
+
+      await server.outage(() async {
+        expect(await error(Session.signIn(email: email, password: password)),
+            loc.no_connection);
+      });
+    });
+
+    test('renewing keeps it, also without a connection', () async {
+      final me = await server.signUp('Ann');
+      await Session.renew();
+      expect(Session.current, me);
+      await server.outage(() async {
+        await Session.renew();
+        expect(Session.current, me);
+      });
+    });
+
+    test('renewing ends it when the account is gone', () async {
+      final me = await server.signUp('Ann');
+      await server.admin.collection('users').delete(me.id);
+      await Session.renew();
+      expect(Session.current, isNull);
+    });
+
+    test('renewing ends it when the password was changed', () async {
+      final me = await server.signUp('Ann');
+      await server.admin.collection('users').update(me.id, body: {
+        'password': 'another-one',
+        'passwordConfirm': 'another-one',
+      });
+      await Session.renew();
+      expect(Session.current, isNull);
+    });
+
+    test('signing out while renewing stays signed out', () async {
+      await server.signUp('Ann');
+      final renewing = Session.renew();
+      Session.signOut();
+      await renewing;
+      expect(Session.current, isNull);
+    });
+
+    test('follows changes made on another device', () async {
+      final me = await server.signUp('Ann');
+      final other = await server.other('Bob');
+      final wg = await other.create(unique('Flat'), roles);
+      final following = Session.follow();
+      addTearDown(following.cancel);
+      await until(() => pb.realtime.clientId.isNotEmpty, 'the connection');
+
+      // The same account on another phone.
+      final mine = await server.admin.collection('users').impersonate(me.id, 60);
+      await Other(mine, me.id, '').call('wgs/$wg/join');
+      await until(() => Session.current?.wgId == wg, 'the join');
+      await Other(mine, me.id, '').call('leave');
+      await until(() => Session.current?.wgId == null, 'leaving');
+    });
+
+    test('notices what happened while the server was away', () async {
+      final me = await server.signUp('Ann');
+      final following = Session.follow();
+      addTearDown(following.cancel);
+      await until(() => pb.realtime.clientId.isNotEmpty, 'the connection');
+      await server.outage(() async {
+        await until(() => pb.realtime.clientId.isEmpty, 'losing it');
+      });
+      // Done before the app has connected again, so no event tells it.
+      expect(pb.realtime.clientId, isEmpty);
+      await server.admin
+          .collection('users')
+          .update(me.id, body: {'name': 'Renamed'});
+      await until(() => Session.current?.name == 'Renamed', 'the new name');
+      // And afterwards it hears of changes again.
+      await server.admin
+          .collection('users')
+          .update(me.id, body: {'name': 'Again'});
+      await until(() => Session.current?.name == 'Again', 'the next one');
+    });
+
+    test('follows the second account after switching', () async {
+      await server.signUp('Ann');
+      var following = Session.follow();
+      await until(() => pb.realtime.clientId.isNotEmpty, 'the connection');
+      Session.signOut();
+      unawaited(following.cancel());
+      final second = await server.signUp('Bob');
+      following = Session.follow();
+      addTearDown(following.cancel);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await server.admin
+          .collection('users')
+          .update(second.id, body: {'name': 'Bobby'});
+      await until(() => Session.current?.name == 'Bobby', 'the new name');
+    });
+  });
+
+  group('WG', () {
+    test('create, and a name that is taken', () async {
+      await server.signUp('Ann');
+      final name = unique('Flat');
+      final wg =
+          await WgRepository.create(name: name, week: thisWeek, roles: roles);
+      // Known at once, without waiting for a live update.
+      expect(Session.current!.wgId, wg);
+
+      await server.newDevice();
+      await server.signUp('Bob');
+      expect(
+          await WgRepository.create(name: name, week: 1, roles: const []),
+          isNull);
+      expect(Session.current!.wgId, isNull);
+    });
+
+    test('join and leave', () async {
+      final ann = await server.other('Ann');
+      final wg = await ann.create(unique('Flat'), roles);
+      await server.signUp('Bob');
+      expect(await WgRepository.join('no-such-wg'), JoinResult.missing);
+      expect(await WgRepository.join('../../x?y#z'), JoinResult.missing);
+      expect(await WgRepository.join(wg), JoinResult.joined);
+      expect(Session.current!.wgId, wg);
+      expect(await WgRepository.join(wg), JoinResult.joined);
+
+      await WgRepository.leave();
+      expect(Session.current!.wgId, isNull);
+      for (var i = 0; i < 3; i++) {
+        await (await server.other('P$i')).call('wgs/$wg/join');
+      }
+      expect(await WgRepository.join(wg), JoinResult.full);
+      expect(Session.current!.wgId, isNull);
+    });
+
+    test('the list of all WGs stays current', () async {
+      final ann = await server.other('Ann');
+      final names = [unique('B'), unique('A')];
+      await ann.create(names[0], const []);
+      await server.signUp('Watcher');
+      List<WgEntry> shown = const [];
+      final watching = WgRepository.watchAll().listen((wgs) => shown = wgs);
+      addTearDown(watching.cancel);
+      WgEntry? entry(String name) =>
+          shown.where((wg) => wg.name == name).firstOrNull;
+      await until(() => entry(names[0]) != null, 'the first WG');
+      await until(() => pb.realtime.clientId.isNotEmpty, 'the connection');
+      final bob = await server.other('Bob');
+      final second = await bob.create(names[1], const []);
+      await until(() => entry(names[1]) != null, 'the second WG');
+      expect(shown.indexWhere((wg) => wg.name == names[1]),
+          lessThan(shown.indexWhere((wg) => wg.name == names[0])));
+      await (await server.other('Cat')).call('wgs/$second/join');
+      await until(() => entry(names[1])?.count == 2, 'the new count');
+      expect(entry(names[1])!.maxMembers, 4);
+      await ann.call('leave');
+      await until(() => entry(names[0]) == null, 'the deletion');
+    });
+
+    test('a device that is wrong about the WG finds out', () async {
+      final me = await server.signUp('Ann');
+      final mine = await server.admin.collection('users').impersonate(me.id, 60);
+      final wg = await Other(mine, me.id, '').create(unique('Flat'), roles);
+      expect(Session.current!.wgId, isNull);
+      await expectLater(
+          WgRepository.create(name: 'Another', week: 1, roles: const []),
+          throwsA(anything));
+      expect(Session.current!.wgId, wg);
+    });
+
+    test('everybody gets the same rota', () async {
+      final users = [
+        for (final name in ['A', 'B', 'C']) await server.other(name)
+      ];
+      final wg = await users.first.create(unique('Flat'), roles);
+      for (final user in users.skip(1)) {
+        await user.call('wgs/$wg/join');
+      }
+      final rotas = <Map<String, List<String>>>[];
+      for (final user in users) {
+        await server.newDevice();
+        await Session.signIn(email: user.email, password: password);
+        await manager.fetchWGData();
+        expect(manager.tasks.keys, ['Zeta', 'Alpha']);
+        expect(manager.assigneeUids, [for (final u in users) u.id]);
+        final rota = manager.buildAssigner().assignRoles(thisWeek);
+        // What the overview shows has to be what the dashboard shows.
+        expect(manager.primaryRoles, rota[user.id] ?? const []);
+        rotas.add(rota);
+      }
+      expect(rotas[1], rotas[0]);
+      expect(rotas[2], rotas[0]);
+    });
+
+    test('a new week clears the ticks', () async {
+      await server.signUp('Ann');
+      final wg = await createWg();
+      await WgRepository.setTicks({
+        'Zeta': {'z1': true}
+      });
+      final plan = await server.plan(wg);
+      await server.admin.collection('wg_plans').update(plan.id,
+          body: {'week': thisWeek == 1 ? 2 : thisWeek - 1});
+      await manager.fetchWGData();
+      expect(manager.tasks['Zeta'], {'z1': false, 'z2': false});
+      expect((await server.plan(wg)).get<int>('week'), thisWeek);
+    });
+
+    test('settings are saved, or refused as a whole', () async {
+      final me = await server.signUp('Ann');
+      final wg = await createWg();
+      await (await server.other('Bob')).call('wgs/$wg/join');
+      await manager.fetchWGData();
+      await manager.updateAlgorithm(AssignmentAlgorithm.fixed);
+      expect((await server.plan(wg)).get<String>('algorithm'), 'fixed');
+      await manager.updateActive(false);
+      expect(manager.active, isFalse);
+      expect(manager.memberCount, 1);
+      final member = await server.admin
+          .collection('members')
+          .getFirstListItem('user="${me.id}"');
+      expect(member.get<bool>('active'), isFalse);
+
+      await server.outage(() async {
+        await expectLater(manager.updateAlgorithm(AssignmentAlgorithm.random),
+            throwsA(predicate(isUnreachable)));
+        await expectLater(
+            manager.updateActive(true), throwsA(predicate(isUnreachable)));
+        expect(manager.algorithm, AssignmentAlgorithm.fixed);
+        expect(manager.active, isFalse);
+      });
+    });
+
+    test('a fetch that finishes after a reset is dropped', () async {
+      await server.signUp('Ann');
+      await createWg();
+      final fetch = manager.fetchWGData();
+      manager.reset();
+      await fetch;
+      expect(manager.memberCount, -1);
+      expect(manager.currentWgID, '-1');
+      expect(manager.tasks, isEmpty);
+    });
+
+    test('switching WG on another device drops the old one', () async {
+      await server.signUp('Ann');
+      manager.useWg(await createWg());
+      await manager.fetchWGData();
+      expect(manager.memberCount, 1);
+      manager.useWg('other');
+      expect(manager.memberCount, -1);
+      expect(manager.currentWgID, 'other');
+    });
+
+    test('leaving on another device is noticed when loading', () async {
+      final me = await server.signUp('Ann');
+      final wg = await createWg();
+      await manager.fetchWGData();
+      final mine = await server.admin.collection('users').impersonate(me.id, 60);
+      await Other(mine, me.id, '').call('leave');
+      await expectLater(
+          manager.fetchWGData(), throwsA(isA<WgMissingException>()));
+      expect(Session.current!.wgId, isNull);
+      expect(await WgRepository.remembered(me.id, wg), isNull);
+    });
+  });
+
+  group('ticks', () {
+    late String wg;
+    setUp(() async {
+      await server.signUp('Ann');
+      wg = await createWg();
+      await manager.fetchWGData();
+    });
+    Future<Object?> stored() async => (await server.plan(wg)).data['ticks'];
+
+    test('show at once and reach the server', () async {
+      final saving = manager.setTicks({
+        'Zeta': {'z1': true}
+      });
+      expect(manager.tasks['Zeta'], {'z1': true, 'z2': false});
+      expect(await saving, isTrue);
+      expect(await stored(), {
+        'Zeta': {'z1': true, 'z2': false},
+        'Alpha': {'a1': false},
+      });
+    });
+
+    test('of housemates appear along with the own', () async {
+      final bob = await server.other('Bob');
+      await bob.call('wgs/$wg/join');
+      await bob.call('ticks', {
+        'ticks': {
+          'Alpha': {'a1': true}
+        }
+      });
+      await manager.setTicks({
+        'Zeta': {'z1': true}
+      });
+      expect(manager.tasks, {
+        'Zeta': {'z1': true, 'z2': false},
+        'Alpha': {'a1': true},
+      });
+    });
+
+    test('made quickly end up as last tapped, without jumping', () async {
+      final seen = <bool>[];
+      void look() => seen.add(manager.tasks['Zeta']!['z1']!);
+      manager.addListener(look);
+      addTearDown(() => manager.removeListener(look));
+      final saves = [
+        for (var i = 0; i < 15; i++)
+          manager.setTicks({
+            'Zeta': {'z1': i.isEven}
+          })
+      ];
+      expect(await Future.wait(saves), everyElement(isTrue));
+      expect(manager.tasks['Zeta']!['z1'], isTrue);
+      expect((await stored() as Map)['Zeta']['z1'], isTrue);
+      expect(seen, everyElement(isTrue));
+    });
+
+    test('do not jump back when the page refreshes meanwhile', () async {
+      final seen = <bool>[];
+      void look() => seen.add(manager.tasks['Zeta']!['z1']!);
+      manager.addListener(look);
+      addTearDown(() => manager.removeListener(look));
+      final before = manager.reload();
+      final tick = manager.setTicks({
+        'Zeta': {'z1': true}
+      });
+      await Future.wait([before, tick, manager.reload()]);
+      expect(seen, isNotEmpty);
+      expect(seen, everyElement(isTrue));
+    });
+
+    test('that cannot be saved are undone', () async {
+      await manager.setTicks({
+        'Zeta': {'z1': true}
+      });
+      await server.outage(() async {
+        final results = await Future.wait([
+          manager.setTicks({
+            'Zeta': {'z1': false}
+          }),
+          manager.setTicks({
+            'Zeta': {'z2': true},
+            'Alpha': {'a1': true},
+          }),
+        ]);
+        expect(results, [false, false]);
+        expect(manager.tasks, {
+          'Zeta': {'z1': true, 'z2': false},
+          'Alpha': {'a1': false},
+        });
+      });
+      expect(
+          await manager.setTicks({
+            'Zeta': {'z2': true}
+          }),
+          isTrue);
+      expect((await stored() as Map)['Zeta'], {'z1': true, 'z2': true});
+    });
+
+    test('still waiting when signing out are not sent as somebody else',
+        () async {
+      // Allowed to tick the same chores, so the server would not object.
+      final bob = await server.other('Bob');
+      await bob.call('wgs/$wg/join');
+      final first = manager.setTicks({
+        'Zeta': {'z1': true}
+      });
+      final second = manager.setTicks({
+        'Zeta': {'z2': true}
+      });
+      Session.signOut();
+      manager.reset();
+      final store = bob.client.authStore;
+      pb.authStore.save(store.token, store.record);
+      await Future.wait([first, second]);
+      expect((await stored() as Map)['Zeta']['z2'], isFalse);
+    });
+
+    test('survive opening the app without a connection', () async {
+      await manager.setTicks({
+        'Zeta': {'z1': true}
+      });
+      await pumpEventQueue();
+      await server.outage(() async {
+        await server.openApp();
+        await manager.load();
+        expect(manager.memberCount, 1);
+        expect(manager.primaryRoles, ['Zeta', 'Alpha']);
+        expect(manager.tasks['Zeta'], {'z1': true, 'z2': false});
+        await manager.dataFuture; // the refresh, which fails quietly
+        expect(manager.tasks['Zeta'], {'z1': true, 'z2': false});
+      });
+    });
+
+    test('of last week are not shown as done offline', () async {
+      await manager.setTicks({
+        'Zeta': {'z1': true}
+      });
+      final plan = await server.plan(wg);
+      await server.admin.collection('wg_plans').update(plan.id,
+          body: {'week': thisWeek == 1 ? 2 : thisWeek - 1});
+      await WgRepository.fetch(wg); // stored as if last opened back then
+      await server.outage(() async {
+        await server.openApp();
+        await manager.load();
+        expect(manager.tasks['Zeta'], {'z1': false, 'z2': false});
+        await manager.dataFuture;
+        expect(manager.tasks['Zeta'], {'z1': false, 'z2': false});
+      });
+    });
+
+    test('are not shown to the next person on the same device', () async {
+      Session.signOut();
+      manager.reset();
+      final bob = await server.signUp('Bob');
+      expect(await WgRepository.remembered(bob.id, wg), isNull);
+      await manager.load();
+      expect(manager.memberCount, -1);
+    });
+  });
+}

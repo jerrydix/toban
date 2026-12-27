@@ -350,6 +350,42 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Please try again.'**
   String get something_wrong;
 
+  /// No description provided for @no_connection.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the server.'**
+  String get no_connection;
+
+  /// No description provided for @not_saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved. Please check your connection and try again.'**
+  String get not_saved;
+
+  /// No description provided for @wrong_login.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong email address or password.'**
+  String get wrong_login;
+
+  /// No description provided for @email_taken.
+  ///
+  /// In en, this message translates to:
+  /// **'There is already an account with this email address.'**
+  String get email_taken;
+
+  /// No description provided for @email_invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid email address.'**
+  String get email_invalid;
+
+  /// No description provided for @password_short.
+  ///
+  /// In en, this message translates to:
+  /// **'The password needs at least 8 characters.'**
+  String get password_short;
+
   /// No description provided for @garbage.
   ///
   /// In en, this message translates to:

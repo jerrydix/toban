@@ -40,6 +40,12 @@
   "wg_full": "This WG is full, you cannot join.",
   "wg_gone": "This WG no longer exists.",
   "something_wrong": "Something went wrong. Please try again.",
+  "no_connection": "No connection to the server.",
+  "not_saved": "Not saved. Please check your connection and try again.",
+  "wrong_login": "Wrong email address or password.",
+  "email_taken": "There is already an account with this email address.",
+  "email_invalid": "Please enter a valid email address.",
+  "password_short": "The password needs at least 8 characters.",
 
   "garbage": "Garbage Master",
   "g100plastic": "Plastic waste",

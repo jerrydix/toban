@@ -1,30 +1,27 @@
 import 'dart:async';
 
 import 'package:chores/l10n/app_localizations.dart';
+import 'package:chores/l10n/app_localizations_en.dart';
 import 'package:chores/user_auth/auth_flow.dart';
 import 'package:chores/user_auth/pages/login.dart';
 import 'package:chores/user_auth/pages/signup.dart';
 import 'package:chores/utils/busy.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketbase/pocketbase.dart';
 
 void main() {
-  group('authErrorMessage', () {
-    test('says nothing when the user cancelled', () {
-      expect(authErrorMessage(FirebaseAuthException(code: 'popup-closed-by-user')),
-          isNull);
-      expect(authErrorMessage(FirebaseAuthException(code: 'canceled')), isNull);
-    });
-
-    test('falls back to the code without a message', () {
-      expect(
-          authErrorMessage(
-              FirebaseAuthException(code: 'wrong-password', message: 'Nope')),
-          'Nope');
-      expect(authErrorMessage(FirebaseAuthException(code: 'wrong-password')),
-          'wrong-password');
-    });
+  // What a real server answers is covered by test/backend/data_test.dart.
+  test('unexpected errors do not show their insides', () {
+    final loc = AppLocalizationsEn();
+    expect(authErrorMessage(StateError('x'), loc), loc.something_wrong);
+    expect(
+        authErrorMessage(
+            ClientException(statusCode: 500, response: {'status': 500}), loc),
+        loc.something_wrong);
+    // A proxy answering while the server behind it is down.
+    expect(authErrorMessage(ClientException(statusCode: 502), loc),
+        loc.no_connection);
   });
 
   group('runWithSpinner', () {

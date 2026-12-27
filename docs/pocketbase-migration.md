@@ -1,7 +1,7 @@
 # Moving Chores from Firebase to PocketBase
 
-Written 27 December 2026. **Status: phase 1 is done**, on the branch
-`pocketbase`. The live app still runs on Firebase.
+Written 27 December 2026. **Status: phases 1 and 2 are done**, on the
+branch `pocketbase`. The live app still runs on Firebase.
 
 ## Goal
 
@@ -86,28 +86,37 @@ is not touched.
 
 **Done when** all those tests pass.
 
-### 2. App data
+### 2. App data (done)
 
-- `lib/data/wg_repository.dart` and `user_repository.dart` keep their function
-  names and get new insides. `MemberManager`, `role_task_settings.dart` and
-  `wg_selection.dart` stop talking to the database directly.
+- Everything that talks to the server is in `lib/data/`: `backend.dart` (the
+  connection), `session.dart` (who is signed in, and where they live) and
+  `wg_repository.dart` (WGs). The pages and `MemberManager` only use those.
 - The live streams (own user, WG list) load once, follow changes, and **load
   again after every reconnect**. Firestore did that by itself.
 - The last loaded WG is kept on the device for a fast start and offline reading.
-- Failed ticks are undone and reported. Today the error is only logged.
+- Failed ticks are undone and reported. Today the error is only logged. The same
+  goes for roles and settings that cannot be saved.
+- The Firebase and Google packages are already gone from `pubspec.yaml`, and the
+  preloads from `web/index.html`.
+- Tests in `test/backend/` run the app against a real local PocketBase. They
+  replace the emulator tests.
 
 **Done when** the app flow tests pass with email sign-in.
 
+Until phase 3 is done, only email sign-in works on this branch, and the Android
+and iOS builds have not been tried.
+
 ### 3. Sign-in
 
-- The server decides which buttons appear, so `sign_in_options.dart` goes away
-  and a provider can be switched on without an app update.
+- The server decides which buttons appear, so a provider can be switched on
+  without an app update.
 - Web: PocketBase's built-in popup sign-in.
 - Phones: system browser, then back into the app through an https page on the
   server. PocketBase's simpler flow is unreliable from Android 15 on, because the
   app must stay connected in the background.
 - Uses `flutter_web_auth_2` 5.1.0; version 6 needs a newer Flutter than 3.41.9.
-  `google_sign_in` goes away.
+- The leftovers of Firebase in the native projects go away: the Gradle plugin,
+  the config files and Google's URL scheme.
 - **Stay signed in for a year.** The default is 5 days, which would sign out
   anyone who opens the app once a week.
 - New passwords need 8 characters.
@@ -160,9 +169,8 @@ the old web app. Only ticks made since the switch are lost.
 
 ### 7. Clean up, about four weeks later
 
-- Remove the Firebase packages (including the unused `firebase_storage`), config
-  files, Gradle plugin, `firestore.rules`, `firestore-tests/`, the preloads in
-  `web/index.html` and `web_index_test.dart`.
+- Remove `firebase.json`, `firestore.rules` and `firestore-tests/`. The live app
+  still needs them until then.
 - Remove the Firebase deploy step and its secret from GitHub.
 - Delete the Firebase project last. That also deletes its Google sign-in client,
   so the new server must use a Google client from a **separate** project.

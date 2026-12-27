@@ -1,9 +1,7 @@
 
-import 'package:chores/data/providers/authentication_provider.dart';
-import 'package:chores/member_manager.dart';
+import 'package:chores/data/session.dart';
+import 'package:chores/widgets/load_failed.dart';
 import 'package:chores/widgets/wg_list_tile.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/l10n/app_localizations.dart';
 import '../data/wg_repository.dart';
@@ -63,8 +61,7 @@ List<Map<String, dynamic>> buildTemplateRolesConfig(AppLocalizations loc) {
 }
 
 class WGSelection extends StatefulWidget {
-  final String username;
-  const WGSelection({super.key, required this.username});
+  const WGSelection({super.key});
 
   @override
   State<StatefulWidget> createState() => _WGSelectionState();
@@ -77,7 +74,7 @@ class _WGSelectionState extends State<WGSelection> {
   final _wgNameController = TextEditingController();
   // Held here, not created in build(): a new stream per rebuild would drop
   // the list back to the loading spinner each time.
-  final _wgs = FirebaseFirestore.instance.collection("wgs").snapshots();
+  final _wgs = WgRepository.watchAll();
 
   @override
   void initState() {
@@ -105,13 +102,11 @@ class _WGSelectionState extends State<WGSelection> {
                 },
                 child: Text(AppLocalizations.of(context)!.cancel)),
             TextButton(
-                onPressed: () async {
+                onPressed: () {
                   // As in settings: unwind to Wrapper, which shows the login
-                  // page once the session is gone, and drop the cached
-                  // household with it.
+                  // page once the session is gone.
                   Navigator.of(context).popUntil((route) => route.isFirst);
-                  await AuthenticationProvider(FirebaseAuth.instance).signOut();
-                  MemberManager.instance.reset();
+                  Session.signOut();
                 },
                 child: Text(AppLocalizations.of(context)!.confirm)),
           ],
@@ -119,8 +114,6 @@ class _WGSelectionState extends State<WGSelection> {
       });
 
   Future openNewWGDialog() {
-
-
     return showDialog(
         context: context,
         builder: (context) {
@@ -177,9 +170,6 @@ class _WGSelectionState extends State<WGSelection> {
                     final wgName = _wgNameController.text.trim();
                     if (wgName.isEmpty) return;
 
-                    final uid = FirebaseAuth.instance.currentUser?.uid;
-                    if (uid == null) return;
-
                     final navigator = Navigator.of(context);
                     final messenger = ScaffoldMessenger.of(context);
                     void showError(String message) =>
@@ -194,10 +184,8 @@ class _WGSelectionState extends State<WGSelection> {
                           context,
                           () => WgRepository.create(
                                 name: wgName,
-                                uid: uid,
-                                username: widget.username,
                                 week: DateTime.now().weekOfYear,
-                                rolesConfig: useWgTemplate
+                                roles: useWgTemplate
                                     ? buildTemplateRolesConfig(loc)
                                     : const [],
                               ));
@@ -212,7 +200,7 @@ class _WGSelectionState extends State<WGSelection> {
                     }
 
                     // Close this dialog and stop there: Wrapper sees the new WG
-                    // id in users/{uid} and routes to NavBar itself.
+                    // in the session and routes to NavBar itself.
                     navigator.popUntil((route) => route.isFirst);
                   },
                   child: Text(AppLocalizations.of(context)!.confirm)),
@@ -223,22 +211,9 @@ class _WGSelectionState extends State<WGSelection> {
 
     @override
     Widget build(BuildContext context) {
-      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      return StreamBuilder<List<WgEntry>>(
         stream: _wgs,
-        builder: (BuildContext context,
-            AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> snapshot) {
-          if (snapshot.hasError) {
-            return const Text("Something went wrong");
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Scaffold(
-                appBar: AppBar(
-                  title: Text(AppLocalizations.of(context)!.select_wg),
-                ),
-                body: const Center(child: CircularProgressIndicator()));
-          }
-
+        builder: (BuildContext context, AsyncSnapshot<List<WgEntry>> snapshot) {
           return Scaffold(
             appBar: AppBar(
               title: Text(AppLocalizations.of(context)!.select_wg),
@@ -251,26 +226,29 @@ class _WGSelectionState extends State<WGSelection> {
                 ),
               ],
             ),
-            body: ListView.separated(
-              itemCount: snapshot.data!.docs.length,
-              itemBuilder: (BuildContext context, int index) {
-                final wg = snapshot.data!.docs[index];
-                final data = wg.data();
-                return WGListTile(
-                  key: ValueKey(wg.id),
-                  name: data["name"] as String? ?? "",
-                  count: (data["count"] as num?)?.toInt() ?? 0,
-                  maxMembers: (data["maxMembers"] as num?)?.toInt() ??
-                      kDefaultMaxWgMembers,
-                  uid: wg.id,
-                  username: widget.username,
-                );
-              },
-              separatorBuilder: (BuildContext context, int index) => const Divider(
-                indent: 10,
-                endIndent: 10,
-              ),
-            ),
+            body: switch (snapshot.data) {
+              // No button: the list appears once there is a connection.
+              _ when snapshot.hasError => LoadFailed(error: snapshot.error),
+              null => const Center(child: CircularProgressIndicator()),
+              final wgs => ListView.separated(
+                  itemCount: wgs.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final wg = wgs[index];
+                    return WGListTile(
+                      key: ValueKey(wg.id),
+                      id: wg.id,
+                      name: wg.name,
+                      count: wg.count,
+                      maxMembers: wg.maxMembers,
+                    );
+                  },
+                  separatorBuilder: (BuildContext context, int index) =>
+                      const Divider(
+                    indent: 10,
+                    endIndent: 10,
+                  ),
+                ),
+            },
             floatingActionButton: FloatingActionButton(
               onPressed: () {
                 openNewWGDialog();
