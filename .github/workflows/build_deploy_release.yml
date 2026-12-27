@@ -63,7 +63,11 @@ jobs:
 
       - name: 📝 Output Patch Version
         if: github.event_name == 'push'
-        run: echo ${{ steps.shorebird-patch.outputs.patch-number }}
+        # Passed through the environment: the output is a whole sentence with
+        # brackets in it, which the shell trips over when pasted in directly.
+        env:
+          PATCH: ${{ steps.shorebird-patch.outputs.patch-number }}
+        run: echo "$PATCH"
 
       #- run: flutter build apk
       #- run: flutter build appbundle
