@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../sign_in_options.dart';
+
 class AuthenticationProvider {
   final FirebaseAuth firebaseAuth;
   AuthenticationProvider(this.firebaseAuth);
@@ -77,13 +79,22 @@ class AuthenticationProvider {
     return await firebaseAuth.signInWithCredential(credential);
   }
 
-  Future<UserCredential> signInWithGitHub() async {
-    final githubProvider = GithubAuthProvider();
-    if (kIsWeb) {
-      return await firebaseAuth.signInWithPopup(githubProvider);
-    }
-    return await firebaseAuth.signInWithProvider(githubProvider);
-  }
+  Future<UserCredential> signInWithGitHub() => _signInWith(GithubAuthProvider());
+
+  Future<UserCredential> signInWithApple() => _signInWith(AppleAuthProvider()
+    ..addScope('email')
+    ..addScope('name'));
+
+  /// Signs in with the OpenID Connect provider set up in the Firebase console.
+  Future<UserCredential> signInWithOidc() =>
+      _signInWith(OAuthProvider(oidcProviderId)
+        ..addScope('email')
+        // Without the profile there is no name to show to housemates.
+        ..addScope('profile'));
+
+  Future<UserCredential> _signInWith(AuthProvider provider) => kIsWeb
+      ? firebaseAuth.signInWithPopup(provider)
+      : firebaseAuth.signInWithProvider(provider);
 
   Future<void> sendPasswordResetEmail(String email) =>
       firebaseAuth.sendPasswordResetEmail(email: email);

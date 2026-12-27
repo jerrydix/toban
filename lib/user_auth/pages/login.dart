@@ -1,4 +1,4 @@
-import 'package:chores/user_auth/widgets/auth_button.dart';
+import 'package:chores/user_auth/widgets/provider_buttons.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/user_auth/widgets/form_container.dart';
@@ -8,7 +8,6 @@ import 'package:chores/data/providers/authentication_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import '../../l10n/app_localizations.dart';
-import 'package:chores/data/user_repository.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -242,20 +241,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(
                     height: 20,
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AuthButton(
-                          imagePath: "assets/google_logo.png",
-                          onTap: _signUpWithGoogle),
-                      const SizedBox(
-                        width: 25,
-                      ),
-                      AuthButton(
-                          imagePath: "assets/github-mark.png",
-                          onTap: _signUpWithGithub),
-                    ],
-                  ),
+                  const ProviderButtons(),
                   const SizedBox(
                     height: 20,
                   ),
@@ -299,17 +285,4 @@ class _LoginPageState extends State<LoginPage> {
       () => AuthenticationProvider(FirebaseAuth.instance).signIn(
           email: _emailController.text.trim(),
           password: _passwordController.text));
-
-  Future<void> _signUpWithGoogle() => runAuthFlow(context, () async {
-        final credential = await AuthenticationProvider(FirebaseAuth.instance)
-            .signInWithGoogle();
-        // Creates users/{uid} on first OAuth sign-in.
-        await UserRepository.ensureUserDoc(credential.user!);
-      });
-
-  Future<void> _signUpWithGithub() => runAuthFlow(context, () async {
-        final credential = await AuthenticationProvider(FirebaseAuth.instance)
-            .signInWithGitHub();
-        await UserRepository.ensureUserDoc(credential.user!);
-      });
 }

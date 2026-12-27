@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth_flow.dart';
-import '../widgets/auth_button.dart';
+import '../widgets/provider_buttons.dart';
 import 'package:chores/data/user_repository.dart';
 
 
@@ -146,14 +146,7 @@ class _SignUpPageState extends State<SignUpPage> {
                     )
                 ),
                 const SizedBox(height: 20,),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AuthButton(imagePath: "assets/google_logo.png", onTap: _signUpWithGoogle),
-                    const SizedBox(width: 25,),
-                    AuthButton(imagePath: "assets/github-mark.png", onTap: _signUpWithGithub),
-                  ],
-                ),
+                const ProviderButtons(),
                 const SizedBox(height: 20,),
                 Row(mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -199,17 +192,4 @@ class _SignUpPageState extends State<SignUpPage> {
       }
     });
   }
-
-  Future<void> _signUpWithGoogle() => runAuthFlow(context, () async {
-        final credential = await AuthenticationProvider(FirebaseAuth.instance)
-            .signInWithGoogle();
-        // Creates users/{uid} on first OAuth sign-in.
-        await UserRepository.ensureUserDoc(credential.user!);
-      });
-
-  Future<void> _signUpWithGithub() => runAuthFlow(context, () async {
-        final credential = await AuthenticationProvider(FirebaseAuth.instance)
-            .signInWithGitHub();
-        await UserRepository.ensureUserDoc(credential.user!);
-      });
 }

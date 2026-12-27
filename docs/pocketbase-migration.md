@@ -1,0 +1,193 @@
+# Moving Chores from Firebase to PocketBase
+
+Written 27 December 2026. **Status: phase 1 is done**, on the branch
+`pocketbase`. The live app still runs on Firebase.
+
+## Goal
+
+The app, the web version, sign-in and all data run on our own server. Everyone
+keeps their account, their WG, their slot in the rota and this week's ticks.
+Afterwards nothing in the app or the pipeline uses Firebase.
+
+## What will be different
+
+- **Everyone signs in again once.** Firebase sessions cannot be carried over.
+- **Email users set a new password.** Firebase stores passwords in a format
+  PocketBase cannot check. Google and GitHub users are not affected.
+- **Everyone installs a new version once.** The new sign-in needs native code,
+  which a Shorebird patch cannot deliver. Patches work as usual after that.
+- **No ticking without internet.** Firestore saves ticks made offline and sends
+  them later; PocketBase does not. The app will show the last loaded chores
+  offline, and a tick that cannot be saved is undone with a message.
+- **The app is only up when the server is.** Updates and backups become our job.
+
+## Decisions
+
+| Question | Answer |
+|---|---|
+| Address | `https://chores.jeremydix.com`, for both the web app and the backend |
+| Existing accounts and WGs | All move over |
+| Sign-in | Email, Google, GitHub and OIDC. Apple stays off: it needs the paid developer membership |
+| Mail | Password resets come from `chores@jeremydix.com` |
+| Updates | GitHub builds one Docker image with backend and web app, the server pulls it. GitHub then needs no access to the server |
+
+## Data
+
+| Firestore | PocketBase | Change |
+|---|---|---|
+| Firebase Auth + `users/{uid}` | `users` | One record instead of two. `wg` is empty instead of `-1` when there is no WG |
+| `wgs/{id}`: name, count, maxMembers | `wgs` | Only what the WG picker shows. Name is unique in the database |
+| `wgs/{id}`: week, tasks, roles, algorithm | `wg_plans`, one per WG | New: split off, so outsiders can no longer read a WG's chores |
+| `wgs/{id}/members/{uid}` | `members` | `user` is unique, and so is `wg` + `slot`. Replaces the `memberIDs` list |
+
+Records get new ids, because PocketBase does not accept Firebase's format. The
+rota does not change: it goes by slot order and role order, not by id.
+
+### Who may do what
+
+| Collection | Read | Write from the app |
+|---|---|---|
+| `users` | yourself: `id = @request.auth.id` | yourself, but never `wg`: `... && @request.body.wg:isset = false` |
+| `wgs` | anyone signed in | nobody, only through the server functions below |
+| `wg_plans` | `@request.auth.wg != "" && wg = @request.auth.wg` | same, and only algorithm and repeat window |
+| `members` | `@request.auth.wg != "" && wg = @request.auth.wg` | your own record, and only `active` |
+
+This closes two gaps in today's rules: a member can remove a housemate, and a
+user can add themselves to a WG without taking a slot.
+
+### Server functions
+
+These replace the five Firestore transactions. Each runs in one database
+transaction on the server.
+
+| Call | Does |
+|---|---|
+| `POST /api/chores/wgs` | Creates a WG, or reports that the name is taken |
+| `POST /api/chores/wgs/{id}/join` | Takes the lowest free slot; says joined, full or missing |
+| `POST /api/chores/leave` | Leaves, and deletes the WG when it is empty |
+| `POST /api/chores/ticks` | Changes only the ticks sent, so housemates don't overwrite each other |
+| `POST /api/chores/roles` | Saves roles. The app sends the old name of anything renamed, so its tick is kept |
+| `POST /api/chores/week` | Clears the ticks once when a new week starts |
+
+## Phases
+
+Everything up to phase 5 happens on a branch called `pocketbase`. The live app
+is not touched.
+
+### 1. Backend (done)
+
+- `pocketbase/` in this repo: collections as migrations and the six functions as
+  hooks. How to run it: [pocketbase/README.md](../pocketbase/README.md).
+- Version pinned to 0.43.3. PocketBase is not at 1.0, so upgrades can break
+  things and are done on purpose, after reading the changelog.
+- Tests against a real local PocketBase, replacing the 40 rules tests and the
+  repository part of the 16 emulator tests. Includes two people joining at once,
+  two people ticking at once, and every "outsider tries to…" case.
+
+**Done when** all those tests pass.
+
+### 2. App data
+
+- `lib/data/wg_repository.dart` and `user_repository.dart` keep their function
+  names and get new insides. `MemberManager`, `role_task_settings.dart` and
+  `wg_selection.dart` stop talking to the database directly.
+- The live streams (own user, WG list) load once, follow changes, and **load
+  again after every reconnect**. Firestore did that by itself.
+- The last loaded WG is kept on the device for a fast start and offline reading.
+- Failed ticks are undone and reported. Today the error is only logged.
+
+**Done when** the app flow tests pass with email sign-in.
+
+### 3. Sign-in
+
+- The server decides which buttons appear, so `sign_in_options.dart` goes away
+  and a provider can be switched on without an app update.
+- Web: PocketBase's built-in popup sign-in.
+- Phones: system browser, then back into the app through an https page on the
+  server. PocketBase's simpler flow is unreliable from Android 15 on, because the
+  app must stay connected in the background.
+- Uses `flutter_web_auth_2` 5.1.0; version 6 needs a newer Flutter than 3.41.9.
+  `google_sign_in` goes away.
+- **Stay signed in for a year.** The default is 5 days, which would sign out
+  anyone who opens the app once a week.
+- New passwords need 8 characters.
+
+**Done when** each provider works on web (including Safari, which likes to block
+popups), Android 15 or newer, and iPhone.
+
+### 4. Import
+
+- An export script reads accounts and Firestore into a git-ignored folder. It
+  only reads.
+- An import command creates users, WGs, plans and members. Google and GitHub
+  accounts are linked by their provider's account id, so a changed or hidden
+  email address does not matter.
+- It prints what does not add up instead of guessing: members without an
+  account, users pointing at a deleted WG, duplicate WG names.
+
+**Done when** a trial run with real data gives the same members, slots, roles and
+ticks for every WG, and the same rota for the next 10 weeks.
+
+### 5. Server
+
+- The Docker image: PocketBase, `pb_migrations`, `pb_hooks` and the web app.
+- PocketBase behind the reverse proxy with HTTPS. The proxy must not cut long
+  connections (360 s) and must pass on the visitor's address, which PocketBase
+  has to be told to trust. Otherwise its rate limit treats everybody as one user.
+- Password reset links open a page under `/_/`, the same path as the admin
+  dashboard. Protect the dashboard with PocketBase's list of allowed admin
+  addresses, not by blocking that path.
+- Rate limit on, daily backup stored on another machine, and one restore
+  actually tried.
+
+**Done when** a test build runs for a few days against the server with a test WG.
+
+### 6. Switch
+
+> **Careful:** every push to `main` patches the installed 2.3.0+6 app. If the
+> branch is merged before the pipeline is changed, those phones get code that
+> their installed version cannot run. The merge must also remove that patch step
+> or point it at the new release.
+
+1. Make Firestore read-only, so nothing is lost during the move.
+2. Export, import, compare.
+3. Patch the old app one last time: a page saying where to get the new version.
+4. Release 3.0.0 for Android and iOS, then merge and publish the web app.
+5. Send the APK to everyone. It installs over the old app.
+
+**Way back:** make Firestore writable again, patch the notice away and publish
+the old web app. Only ticks made since the switch are lost.
+
+### 7. Clean up, about four weeks later
+
+- Remove the Firebase packages (including the unused `firebase_storage`), config
+  files, Gradle plugin, `firestore.rules`, `firestore-tests/`, the preloads in
+  `web/index.html` and `web_index_test.dart`.
+- Remove the Firebase deploy step and its secret from GitHub.
+- Delete the Firebase project last. That also deletes its Google sign-in client,
+  so the new server must use a Google client from a **separate** project.
+
+## Who does what
+
+**You:** the decisions above, the DNS entry and server login, the Google, GitHub
+and OIDC clients and their secrets, the Firebase login for export and read-only
+mode, the Shorebird login, and sending out the new version.
+
+**Claude:** the code, tests, scripts and pipeline, and the exact steps for each
+item in your list.
+
+## Not part of this
+
+Live updates of housemates' ticks, push notifications, and moving the week change
+to the server's clock. All three get easier afterwards.
+
+## Checked and unchecked
+
+Checked in PocketBase's documentation or source: password format, sign-in length,
+account linking, id format, minimum password length, reset links and realtime
+behaviour. The source on GitHub stops at 0.40.6. Id format, password length,
+sign-in length and realtime were checked again on the real 0.43.3; account
+linking and reset links are still to be tried in phases 3 and 4.
+
+Not checked yet: GitHub accepting both return addresses (web and phone) for one
+client, Safari's popup handling, and how many accounts use email sign-in.

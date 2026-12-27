@@ -54,3 +54,7 @@ app.*.map.json
 # Firestore rules test harness
 firestore-tests/node_modules/
 firestore-tests/package-lock.json
+
+# PocketBase: the downloaded program and local data
+pocketbase/bin/
+pocketbase/pb_data/
