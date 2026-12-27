@@ -1,7 +1,8 @@
 # Moving Chores from Firebase to PocketBase
 
-Written 27 December 2026. **Status: phases 1 and 2 are done, 3 is written**, on
-the branch `pocketbase`. The live app still runs on Firebase.
+Written 27 December 2026. **Status: phases 1 and 2 are done, 3 and 5 are
+written and need the server**, on the branch `pocketbase`. The live app still
+runs on Firebase.
 
 ## Goal
 
@@ -25,7 +26,7 @@ Afterwards nothing in the app or the pipeline uses Firebase.
 
 | Question | Answer |
 |---|---|
-| Address | `https://chores.jeremydix.com`, for both the web app and the backend. Today it leads to the live web app on Firebase, so until the switch the new server needs a second address |
+| Address | `https://chores.jeremydix.com`, for both the web app and the backend. Today it leads to the live web app on Firebase, so until the switch the new server uses `https://chores-new.jeremydix.com` |
 | Existing accounts and WGs | All move over |
 | Sign-in | Email, Google, GitHub and OIDC. Apple stays off: it needs the paid developer membership |
 | Mail | Password resets come from `chores@jeremydix.com` |
@@ -126,7 +127,8 @@ is not touched.
 
 **Done when** each provider works on web (including Safari), Android 15 or
 newer, and iPhone. That needs the clients from Google, GitHub and the OIDC
-provider, and an https address, so it is tried on the server from phase 5.
+provider, and an https address, so it is tried on the server from phase 5, which
+is why that one comes before phase 4.
 
 ### 4. Import
 
@@ -142,19 +144,26 @@ provider, and an https address, so it is tried on the server from phase 5.
 **Done when** a trial run with real data gives the same members, slots, roles and
 ticks for every WG, and the same rota for the next 10 weeks.
 
-### 5. Server
+### 5. Server (written, not yet on the server)
 
-- The Docker image: PocketBase, `pb_migrations`, `pb_hooks` and the web app.
-- Runs under a second address until the switch. Builds for it get
-  `--dart-define=BACKEND_URL=…`, and the providers get both return addresses.
-- PocketBase behind the reverse proxy with HTTPS. The proxy must not cut long
-  connections (360 s) and must pass on the visitor's address, which PocketBase
-  has to be told to trust. Otherwise its rate limit treats everybody as one user.
+How to set it up, update it and restore a backup:
+[pocketbase/README.md](../pocketbase/README.md#on-a-server).
+
+- One Docker image: PocketBase, `pb_migrations`, `pb_hooks` and the web app.
+  GitHub tests and builds it after every push to `pocketbase` or `main`.
+- Runs under `chores-new.jeremydix.com` until the switch. The web app talks to
+  whichever server sent it, so the same image works under both addresses. Phone
+  builds get `--dart-define=BACKEND_URL=…`, and the providers get both return
+  addresses.
+- PocketBase behind the reverse proxy with HTTPS. It trusts the visitor's address
+  the proxy passes on. Otherwise its rate limit treats everybody as one user.
 - Password reset links open a page under `/_/`, the same path as the admin
-  dashboard. Protect the dashboard with PocketBase's list of allowed admin
-  addresses, not by blocking that path.
-- Rate limit on, daily backup stored on another machine, and one restore
-  actually tried.
+  dashboard. The dashboard is protected with PocketBase's list of allowed admin
+  addresses (`ADMIN_IPS`), not by blocking that path.
+- Rate limit on, backup every night. Restoring one was tried, on an empty server
+  and inside the container.
+- Still open: where the second copy of the backups goes, and which provider sends
+  the mail. The domain can only receive mail so far.
 
 **Done when** a test build runs for a few days against the server with a test WG.
 
@@ -168,7 +177,8 @@ ticks for every WG, and the same rota for the next 10 weeks.
 1. Make Firestore read-only, so nothing is lost during the move.
 2. Export, import, compare.
 3. Patch the old app one last time: a page saying where to get the new version.
-   Point `chores.jeremydix.com` to the new server.
+   Point `chores.jeremydix.com` to the new server, and change `APP_URL` and `TAG`
+   there.
 4. Release 3.0.0 for Android and iOS, then merge and publish the web app.
 5. Send the APK to everyone. It installs over the old app.
 
@@ -202,9 +212,8 @@ to the server's clock. All three get easier afterwards.
 Checked in PocketBase's documentation or source: password format, sign-in length,
 account linking, id format, minimum password length, reset links and realtime
 behaviour. The source on GitHub stops at 0.40.6. Id format, password length,
-sign-in length, realtime and linking by email address were checked again on the
-real 0.43.3; linking by account id and reset links are still to be tried in
-phases 4 and 5.
+sign-in length, realtime, reset links and linking by email address were checked
+again on the real 0.43.3; linking by account id is still to be tried in phase 4.
 
 GitHub's changelog of August 2026: one client can have up to 10 return addresses.
 

@@ -1,25 +1,31 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:pocketbase/pocketbase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Where the server is. To use one on this computer:
+const _givenUrl = String.fromEnvironment('BACKEND_URL');
+
+/// Where the server is. The web app is sent by the server itself, so there it
+/// is wherever the page came from. To use one on this computer:
 /// `flutter run --dart-define=BACKEND_URL=http://127.0.0.1:8090`
-const String backendUrl = String.fromEnvironment('BACKEND_URL',
-    defaultValue: 'https://chores.jeremydix.com');
+String get backendUrl {
+  if (_givenUrl.isNotEmpty) return _givenUrl;
+  return kIsWeb ? Uri.base.origin : 'https://chores.jeremydix.com';
+}
 
 /// The connection to the server. Ready once [connectBackend] has finished.
 late PocketBase pb;
 
 /// Has to finish before the first widget is built: it also brings back the
 /// session from the last time.
-Future<void> connectBackend({String url = backendUrl}) async {
+Future<void> connectBackend({String? url}) async {
   final prefs = await SharedPreferences.getInstance();
   const key = 'session';
   pb = PocketBase(
-    url,
+    url ?? backendUrl,
     authStore: AsyncAuthStore(
       save: (data) async => prefs.setString(key, data),
       initial: prefs.getString(key),

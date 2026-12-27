@@ -1,0 +1,6 @@
+# Only what the image needs. Everything else stays out, .env files above all.
+*
+!build/web
+!pocketbase/fetch.sh
+!pocketbase/pb_hooks
+!pocketbase/pb_migrations

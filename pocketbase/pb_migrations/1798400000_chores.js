@@ -128,7 +128,8 @@ migrate((app) => {
 
   const settings = app.settings();
   settings.meta.appName = "Chores";
-  settings.meta.appURL = "https://chores.jeremydix.com";
+  // Runs after server.pb.js has set the address of a real server.
+  settings.meta.appURL = $os.getenv("APP_URL") || "https://chores.jeremydix.com";
   settings.meta.senderName = "Chores";
   settings.meta.senderAddress = "chores@jeremydix.com";
   app.save(settings);

@@ -3,7 +3,7 @@
 #
 # To upgrade: read the changelog (nothing is guaranteed before 1.0), change the
 # version and the checksums (published next to each release), run the tests.
-# The Dockerfile pins the same version.
+# The Docker image uses this script as well.
 set -euo pipefail
 cd "$(dirname "$0")"
 

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_web_auth_2_platform_interface/flutter_web_auth_2_platform_interface.dart';
+import 'package:flutter_web_auth_2_platform_interface/method_channel/method_channel.dart';
 import 'package:http/http.dart' as http;
 
 import 'server.dart';
@@ -104,6 +106,8 @@ Future<Uri> follow(Uri url) async {
 /// Stands in for the system browser on a phone. [visit] gets the address the
 /// app opens, and returns the one the user comes back with.
 void useBrowser(WidgetTester tester, Future<Uri> Function(Uri) visit) {
+  // On Linux and Windows the package would open a window of its own.
+  FlutterWebAuth2Platform.instance = FlutterWebAuth2MethodChannel();
   const channel = MethodChannel('flutter_web_auth_2');
   final messenger = tester.binding.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(channel, (call) async {

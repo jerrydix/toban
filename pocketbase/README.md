@@ -8,6 +8,8 @@ Why and how we get there: [docs/pocketbase-migration.md](../docs/pocketbase-migr
 | `pb_migrations/` | The database and who may read and write what |
 | `pb_hooks/chores.pb.js` | The addresses the app calls |
 | `pb_hooks/wg.js` | What they do: create, join, leave, tick, save roles, new week |
+| `pb_hooks/server.pb.js` | What only matters on a real server: limits, mail, backups, the web app's files |
+| `Dockerfile`, `compose.yaml` | Backend and web app in one image, and how to run it |
 | `tests/` | Run against a real PocketBase, with a fresh database per file. `provider.mjs` is a small stand-in for Google |
 
 Needs Node 22 or newer, nothing to install.
@@ -28,6 +30,75 @@ flutter test
 
 Once a migration has run on the server, don't edit it. Add a new file instead.
 
+## On a server
+
+Needs Docker, a reverse proxy with HTTPS and a DNS entry for the address.
+GitHub builds the image after every push, if all tests pass: `next` from the
+branch `pocketbase`, `latest` from `main`.
+
+**Set up**
+
+1. Copy `compose.yaml` and `.env.example` into a folder on the server, rename
+   the second one to `.env` and fill it in.
+2. Start it, then create the administrator. The password is asked for, so it
+   does not end up in the shell's history:
+
+   ```bash
+   docker compose up -d --wait
+   ```
+
+   ```bash
+   docker compose exec chores sh -c 'read -rsp "Password: " p && pocketbase superuser upsert YOUR_EMAIL "$p" --dir=/data'
+   ```
+
+3. Send the address to `127.0.0.1:8090` in the reverse proxy. It has to
+   - put the visitor's address at the end of `X-Forwarded-For`. Most do this by
+     themselves. With a second proxy in front, like a CDN, it has to be told to
+     trust that one, or the login limit counts all visitors as one,
+   - leave connections open that are quiet for up to 6 minutes. Live updates
+     need them. Shorter works as well, but the app then reconnects all the time.
+4. Open `/_/` and switch on the [sign-in providers](#sign-in-providers).
+
+**Update**
+
+```bash
+docker compose pull && docker compose up -d --wait
+```
+
+To go back to an older version, set `TAG` in `.env` to the commit it was built
+from. Not across a new file in `pb_migrations/`: restore a backup for that.
+
+**Mail** only goes to people who forgot their password, or sign in from somewhere
+new. Without `SMTP_HOST` everything else works. The mail provider has to be
+allowed to send for the address in DNS (SPF and DKIM), or mails end up as spam.
+
+**Backups** are made every night at 2:00 UTC and kept for two weeks, on the same
+disk. That does not help when the server is gone, so store them elsewhere too:
+
+- either in the dashboard under Settings → Backups, with any storage that speaks
+  S3. They then go there *instead*,
+- or with whatever already backs up the server:
+  `docker compose cp chores:/data/backups .` copies them out of the volume.
+
+A backup contains everybody's addresses and the keys of all sessions. Keep it as
+safe as the server.
+
+**Restore:** Settings → Backups in the dashboard, upload the file if it is not in
+the list, then restore. Works on a new, empty server too: do steps 1 and 2 first.
+The administrator is the one from the backup afterwards.
+
+**Try the app against another server** before it goes live. On Android the test
+version is an app of its own, "Chores Test". On an iPhone it replaces the real
+one until that is installed again.
+
+```bash
+flutter build apk --profile --target-platform android-arm64 --dart-define=BACKEND_URL=https://chores-new.jeremydix.com
+```
+
+```bash
+flutter run --release --dart-define=BACKEND_URL=https://chores-new.jeremydix.com
+```
+
 ## Sign-in providers
 
 The app shows a button for every provider that is switched on in the dashboard:
@@ -36,13 +107,13 @@ client ID and a secret, which you get by registering the app with the provider.
 The secrets stay in the database; never put them in this repo.
 
 They all ask for a return address (also called callback or redirect). It is
-always the same, and **not** the one PocketBase's own guide mentions:
+always the same, and **not** the one PocketBase's own guide mentions. Until the
+switch, enter it for both addresses:
 
 ```
 https://chores.jeremydix.com/api/chores/signed-in
+https://chores-new.jeremydix.com/api/chores/signed-in
 ```
-
-While the server runs under another address as well, enter both.
 
 | | Where to register | Good to know |
 |---|---|---|

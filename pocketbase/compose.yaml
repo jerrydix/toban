@@ -1,0 +1,26 @@
+# Runs Chores on a server. How: README.md, "On a server".
+name: chores
+services:
+  chores:
+    # "next" is built from the branch pocketbase, "latest" from main.
+    image: ghcr.io/jerrydix/chores:${TAG:-latest}
+    restart: unless-stopped
+    ports:
+      # Only for the reverse proxy on the same computer. Never open this to the
+      # internet: the server believes whatever address the proxy gives it.
+      - 127.0.0.1:${PORT:-8090}:8090
+    environment:
+      APP_URL: ${APP_URL:?set it in .env}
+      ADMIN_IPS: ${ADMIN_IPS:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:

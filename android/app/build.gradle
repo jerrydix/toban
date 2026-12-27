@@ -53,9 +53,17 @@ android {
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
+        manifestPlaceholders.put("appLabel", "Chores")
     }
 
     buildTypes {
+        // For trying out a new version: installs next to the real app instead
+        // of replacing it. Nothing else is built this way.
+        profile {
+            applicationIdSuffix ".test"
+            manifestPlaceholders.put("appLabel", "Chores Test")
+        }
+
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.

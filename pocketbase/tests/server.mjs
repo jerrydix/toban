@@ -20,20 +20,26 @@ const freePort = () => new Promise((resolve) => {
   });
 });
 
-export async function startServer() {
+/**
+ * [env] is what compose.yaml would set. [dir] opens existing data, which is
+ * left in place afterwards.
+ */
+export async function startServer({ env = {}, dir: existing } = {}) {
   if (!existsSync(binary)) throw new Error('Run pocketbase/fetch.sh first');
-  const dir = mkdtempSync(join(tmpdir(), 'chores-pb-'));
+  const dir = existing ?? mkdtempSync(join(tmpdir(), 'chores-pb-'));
+  const options = { env: { ...process.env, ...env } };
   const args = [
     `--dir=${dir}`,
     `--hooksDir=${join(root, 'pb_hooks')}`,
     `--migrationsDir=${join(root, 'pb_migrations')}`,
   ];
-  await promisify(execFile)(binary, ['superuser', 'upsert', ADMIN, PASSWORD, ...args]);
+  await promisify(execFile)(binary, ['superuser', 'upsert', ADMIN, PASSWORD, ...args], options);
 
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
   const child = spawn(binary,
-    ['serve', `--http=127.0.0.1:${port}`, '--automigrate=false', '--hooksWatch=false', ...args]);
+    ['serve', `--http=127.0.0.1:${port}`, '--automigrate=false', '--hooksWatch=false', ...args],
+    options);
   let output = '';
   child.stdout.on('data', (d) => { output += d; });
   child.stderr.on('data', (d) => { output += d; });
@@ -112,7 +118,7 @@ export async function startServer() {
       const gone = new Promise((resolve) => child.once('exit', resolve));
       child.kill();
       await gone;
-      rmSync(dir, { recursive: true, force: true });
+      if (!existing) rmSync(dir, { recursive: true, force: true });
     },
   };
 }

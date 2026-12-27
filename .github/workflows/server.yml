@@ -1,0 +1,95 @@
+name: Build Server
+
+# Tests everything and publishes the image that the server runs. The server
+# fetches it by itself, so nothing here needs access to it.
+on:
+  push:
+    branches: ["pocketbase", "main"]
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/jerrydix/chores
+  # Also in pocketbase/compose.yaml.
+  TAG: ${{ github.ref_name == 'main' && 'latest' || 'next' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  image:
+    name: 🐳 Test and Publish Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: 📚 Git Checkout
+        uses: actions/checkout@v5
+
+      - name: 📚 Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: 📚 Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          flutter-version: "3.41.9"
+          cache: true
+
+      - name: 📚 Get Packages and PocketBase
+        run: |
+          flutter pub get
+          pocketbase/fetch.sh
+
+      - name: 🧪 Test Backend
+        run: node --test pocketbase/tests/*.test.mjs
+
+      - name: 🧪 Test App
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: 🌐 Build Web App
+        run: flutter build web --wasm
+
+      - name: 🐳 Build Image
+        run: docker build -f pocketbase/Dockerfile -t "$IMAGE:$TAG" .
+
+      - name: 🧪 Try Image
+        # With the compose file the server uses, since that locks the container
+        # down enough to break things on its own.
+        working-directory: pocketbase
+        env:
+          APP_URL: http://127.0.0.1:8090
+        run: |
+          trap 'docker compose logs' ERR
+          docker compose up -d --wait --pull never
+          curl -fsS "$APP_URL/" | grep flutter_bootstrap.js > /dev/null
+          curl -fsS --compressed "$APP_URL/main.dart.wasm" -o /dev/null
+          # The commands from the README: an administrator, then a backup.
+          docker compose exec -T chores pocketbase superuser upsert ci@example.com only-for-tests --dir=/data
+          json() { curl -fsS -H 'Content-Type: application/json' "$@"; }
+          token=$(json "$APP_URL/api/collections/_superusers/auth-with-password" \
+            -d '{"identity":"ci@example.com","password":"only-for-tests"}' | jq -r .token)
+          json -H "Authorization: $token" "$APP_URL/api/settings" | jq -e .rateLimits.enabled
+          json -H "Authorization: $token" "$APP_URL/api/backups" -d '{"name":"ci.zip"}'
+          docker compose cp chores:/data/backups/ci.zip /tmp/ci.zip
+          unzip -l /tmp/ci.zip | grep data.db
+          docker compose down --volumes
+
+      - name: 🚀 Publish Image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # Also under its commit, to be able to go back to an older one.
+          docker tag "$IMAGE:$TAG" "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:$GITHUB_SHA"
