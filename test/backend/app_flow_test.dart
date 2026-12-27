@@ -38,20 +38,6 @@ const roles = [
   },
 ];
 
-/// Lets the server answer and the page rebuild until [finder] matches.
-Future<void> waitFor(WidgetTester tester, Finder finder,
-    {bool gone = false}) async {
-  for (var i = 0; i < 200; i++) {
-    await tester.pump(const Duration(milliseconds: 30));
-    if (finder.evaluate().isEmpty == gone) {
-      // Let it finish animating in, or a tap right after this misses it.
-      await tester.pump(const Duration(milliseconds: 400));
-      return;
-    }
-  }
-  fail('Timed out waiting for $finder${gone ? ' to go away' : ''}');
-}
-
 void main() {
   // Real time and real requests instead of simulated ones.
   LiveTestWidgetsFlutterBinding.ensureInitialized();

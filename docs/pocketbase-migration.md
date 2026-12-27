@@ -1,7 +1,7 @@
 # Moving Chores from Firebase to PocketBase
 
-Written 27 December 2026. **Status: phases 1 and 2 are done**, on the
-branch `pocketbase`. The live app still runs on Firebase.
+Written 27 December 2026. **Status: phases 1 and 2 are done, 3 is written**, on
+the branch `pocketbase`. The live app still runs on Firebase.
 
 ## Goal
 
@@ -25,7 +25,7 @@ Afterwards nothing in the app or the pipeline uses Firebase.
 
 | Question | Answer |
 |---|---|
-| Address | `https://chores.jeremydix.com`, for both the web app and the backend |
+| Address | `https://chores.jeremydix.com`, for both the web app and the backend. Today it leads to the live web app on Firebase, so until the switch the new server needs a second address |
 | Existing accounts and WGs | All move over |
 | Sign-in | Email, Google, GitHub and OIDC. Apple stays off: it needs the paid developer membership |
 | Mail | Password resets come from `chores@jeremydix.com` |
@@ -103,26 +103,30 @@ is not touched.
 
 **Done when** the app flow tests pass with email sign-in.
 
-Until phase 3 is done, only email sign-in works on this branch, and the Android
-and iOS builds have not been tried.
-
-### 3. Sign-in
+### 3. Sign-in (written, not yet tried with the real providers)
 
 - The server decides which buttons appear, so a provider can be switched on
-  without an app update.
-- Web: PocketBase's built-in popup sign-in.
-- Phones: system browser, then back into the app through an https page on the
-  server. PocketBase's simpler flow is unreliable from Android 15 on, because the
-  app must stay connected in the background.
+  without an app update. How: [pocketbase/README.md](../pocketbase/README.md).
+- Every provider sends people back to one address, `/api/chores/signed-in` on
+  our server, which passes them on to the web app or into the phone app.
+- Web: the page itself goes to the provider and comes back. Not PocketBase's
+  popup, which Safari blocks.
+- Phones: system browser, then back into the app. PocketBase's simpler flow is
+  unreliable from Android 15 on, because the app must stay connected in the
+  background.
 - Uses `flutter_web_auth_2` 5.1.0; version 6 needs a newer Flutter than 3.41.9.
-- The leftovers of Firebase in the native projects go away: the Gradle plugin,
+- The leftovers of Firebase in the native projects are gone: the Gradle plugin,
   the config files and Google's URL scheme.
+- Signing in with a provider leads to the existing account if the provider has
+  confirmed the same email address. If that account's address was never confirmed
+  with us, its password stops working: anybody could have signed up with it.
 - **Stay signed in for a year.** The default is 5 days, which would sign out
   anyone who opens the app once a week.
 - New passwords need 8 characters.
 
-**Done when** each provider works on web (including Safari, which likes to block
-popups), Android 15 or newer, and iPhone.
+**Done when** each provider works on web (including Safari), Android 15 or
+newer, and iPhone. That needs the clients from Google, GitHub and the OIDC
+provider, and an https address, so it is tried on the server from phase 5.
 
 ### 4. Import
 
@@ -131,6 +135,7 @@ popups), Android 15 or newer, and iPhone.
 - An import command creates users, WGs, plans and members. Google and GitHub
   accounts are linked by their provider's account id, so a changed or hidden
   email address does not matter.
+- Whether an address was confirmed is taken over too, see phase 3.
 - It prints what does not add up instead of guessing: members without an
   account, users pointing at a deleted WG, duplicate WG names.
 
@@ -140,6 +145,8 @@ ticks for every WG, and the same rota for the next 10 weeks.
 ### 5. Server
 
 - The Docker image: PocketBase, `pb_migrations`, `pb_hooks` and the web app.
+- Runs under a second address until the switch. Builds for it get
+  `--dart-define=BACKEND_URL=…`, and the providers get both return addresses.
 - PocketBase behind the reverse proxy with HTTPS. The proxy must not cut long
   connections (360 s) and must pass on the visitor's address, which PocketBase
   has to be told to trust. Otherwise its rate limit treats everybody as one user.
@@ -161,11 +168,12 @@ ticks for every WG, and the same rota for the next 10 weeks.
 1. Make Firestore read-only, so nothing is lost during the move.
 2. Export, import, compare.
 3. Patch the old app one last time: a page saying where to get the new version.
+   Point `chores.jeremydix.com` to the new server.
 4. Release 3.0.0 for Android and iOS, then merge and publish the web app.
 5. Send the APK to everyone. It installs over the old app.
 
-**Way back:** make Firestore writable again, patch the notice away and publish
-the old web app. Only ticks made since the switch are lost.
+**Way back:** make Firestore writable again, patch the notice away and point the
+address back to Firebase. Only ticks made since the switch are lost.
 
 ### 7. Clean up, about four weeks later
 
@@ -194,8 +202,10 @@ to the server's clock. All three get easier afterwards.
 Checked in PocketBase's documentation or source: password format, sign-in length,
 account linking, id format, minimum password length, reset links and realtime
 behaviour. The source on GitHub stops at 0.40.6. Id format, password length,
-sign-in length and realtime were checked again on the real 0.43.3; account
-linking and reset links are still to be tried in phases 3 and 4.
+sign-in length, realtime and linking by email address were checked again on the
+real 0.43.3; linking by account id and reset links are still to be tried in
+phases 4 and 5.
 
-Not checked yet: GitHub accepting both return addresses (web and phone) for one
-client, Safari's popup handling, and how many accounts use email sign-in.
+GitHub's changelog of August 2026: one client can have up to 10 return addresses.
+
+Not checked yet: how many accounts use email sign-in.

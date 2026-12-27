@@ -5,12 +5,17 @@ import 'package:flutter/services.dart';
 import 'l10n/app_localizations.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'data/backend.dart';
+import 'data/browser.dart';
+import 'data/session.dart';
 import 'data/userprefs.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Brings back the session, which decides what the first screen is.
   await connectBackend();
+  // Always taken, so that it leaves the address bar.
+  final answer = takeAnswer();
+  if (Session.current == null) Session.answer = answer;
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   // Notifications are initialised after the first frame (see MyAppState) so
   // the permission request can never block startup. Awaiting it here — before

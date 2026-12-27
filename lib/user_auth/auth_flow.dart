@@ -3,6 +3,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:pocketbase/pocketbase.dart';
 
 import '../data/backend.dart';
+import '../data/browser.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/busy.dart';
 
@@ -10,6 +11,10 @@ import '../utils/busy.dart';
 String authErrorMessage(Object error, AppLocalizations loc) {
   if (isUnreachable(error)) return loc.no_connection;
   if (error is! ClientException) return loc.something_wrong;
+  // There is no form to correct after signing in with a provider.
+  if (error.url?.path.endsWith('/auth-with-oauth2') ?? false) {
+    return loc.something_wrong;
+  }
 
   // What is wrong with which field, if the server says so. Signing in with a
   // wrong password is the one case where it deliberately does not.
@@ -52,6 +57,8 @@ Future<void> runAuthFlow(
 
   try {
     await runWithSpinner(context, signIn);
+  } on SignInCancelled {
+    return;
   } catch (e) {
     debugPrint('Sign-in failed: $e');
     showAuthError(authErrorMessage(e, loc), errorColor);

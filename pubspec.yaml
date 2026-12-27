@@ -62,6 +62,8 @@ dependencies:
   flutter_expandable_fab: ^2.5.2
   pocketbase: ^0.26.0
   http: ^1.7.0
+  flutter_web_auth_2: ^5.1.0
+  web: ^1.1.0
   #flutter_local_notifications: ^8.2.0
 
 dev_dependencies:

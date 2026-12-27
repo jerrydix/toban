@@ -25,6 +25,12 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     Keybinder.bind(enterButton, onPressed);
+    final answer = Session.answer;
+    if (answer == null) return;
+    Session.answer = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) runAuthFlow(context, () => Session.finishSignIn(answer));
+    });
   }
 
   void onPressed() {
@@ -202,48 +208,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(
                     height: 20,
                   ),
-                  Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Divider(
-                              thickness: 0.5,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withValues(alpha: 0.5),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Text(
-                              loc.or,
-                              style: TextStyle(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface
-                                      .withValues(alpha: 0.5)),
-                            ),
-                          ),
-                          Expanded(
-                            child: Divider(
-                              thickness: 0.5,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withValues(alpha: 0.5),
-                            ),
-                          ),
-                        ],
-                      )),
-                  const SizedBox(
-                    height: 20,
-                  ),
                   const ProviderButtons(),
-                  const SizedBox(
-                    height: 20,
-                  ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:pocketbase/pocketbase.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'backend.dart';
+import 'browser.dart';
 
 typedef Account = ({String id, String name, String? wgId});
+
+/// Somebody else who can vouch for a user, like Google. [id] is what the
+/// server calls it, [name] is for people.
+typedef Provider = ({String id, String name});
 
 /// Who is signed in on this device, and which WG they live in.
 ///
@@ -53,10 +59,71 @@ class Session {
     await signIn(email: email, password: password);
   }
 
-  // TODO(phase 3): phones need the way through the system browser and back,
-  // see docs/pocketbase-migration.md.
-  static Future<void> signInWith(String provider) =>
-      _users.authWithOAuth2(provider, launchUrl);
+  /// The providers that are switched on, in the server's order.
+  static Future<List<Provider>> providers() async => [
+        for (final p in (await _users.listAuthMethods()).oauth2.providers)
+          (id: p.name, name: p.displayName),
+      ];
+
+  // Entered at every provider as the place to send people back to.
+  static String get _returnUrl =>
+      pb.buildURL('/api/chores/signed-in').toString();
+  static const _attemptKey = 'sign_in_attempt';
+
+  /// Sends the user to [provider] and signs in with the answer. Throws
+  /// [SignInCancelled] if they come back without one.
+  ///
+  /// On the web this leaves the page. What follows happens when it is opened
+  /// again with the answer, see [finishSignIn].
+  static Future<void> signInWith(String provider) async {
+    final methods = await _users.listAuthMethods();
+    final method =
+        methods.oauth2.providers.firstWhere((p) => p.name == provider);
+    // The server reads the start of this to know where to send the answer.
+    final state = '${kIsWeb ? 'web' : 'app'}-${method.state}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        _attemptKey,
+        jsonEncode({
+          'provider': provider,
+          'state': state,
+          'verifier': method.codeVerifier,
+        }));
+
+    final url = Uri.parse(method.authURL);
+    await finishSignIn(await visitProvider(url.replace(queryParameters: {
+      ...url.queryParameters,
+      'redirect_uri': _returnUrl,
+      'state': state,
+      // Otherwise they pick whoever is signed in to the browser without
+      // asking, and nobody else could use the app on a shared device.
+      if (provider == 'google' || provider == 'github')
+        'prompt': 'select_account',
+    })));
+  }
+
+  /// The address the web app was opened with, if the user has just come back to
+  /// it from a provider. The login page passes it on to [finishSignIn].
+  static Uri? answer;
+
+  /// Signs in with the address the user has come back with.
+  static Future<void> finishSignIn(Uri address) async {
+    final prefs = await SharedPreferences.getInstance();
+    final noted = prefs.getString(_attemptKey);
+    await prefs.remove(_attemptKey);
+    final attempt = noted == null ? null : jsonDecode(noted) as Map;
+    final answer = address.queryParameters;
+    // Without this a prepared link could sign somebody in to an account that
+    // is not theirs.
+    if (attempt == null || answer['state'] != attempt['state']) {
+      throw StateError('Nobody on this device asked for this sign-in');
+    }
+    if (answer['error'] == 'access_denied') throw const SignInCancelled();
+    final code = answer['code'];
+    if (code == null) throw StateError('The provider said ${answer['error']}');
+    await _users.authWithOAuth2Code(attempt['provider'] as String, code,
+        attempt['verifier'] as String, _returnUrl);
+  }
 
   static Future<void> requestPasswordReset(String email) =>
       _users.requestPasswordReset(email);
