@@ -62,7 +62,8 @@ class TestServer {
         '--migrationsDir=${Directory('pocketbase/pb_migrations').absolute.path}',
       ];
 
-  static Future<TestServer> start() async {
+  /// [firebase] is what was exported from there, to be imported first.
+  static Future<TestServer> start({Map<String, dynamic>? firebase}) async {
     // Widget tests answer every request with an error unless told otherwise.
     HttpOverrides.global = null;
     if (!File(_binary).existsSync()) fail('Run pocketbase/fetch.sh first');
@@ -70,10 +71,17 @@ class TestServer {
     final port = probe.port;
     await probe.close();
 
-    final server = TestServer._(
-        Directory.systemTemp.createTempSync('chores-app-'), port);
-    final result = await Process.run(_binary,
-        ['superuser', 'upsert', _admin, password, ...server._options]);
+    final server =
+        TestServer._(Directory.systemTemp.createTempSync('chores-app-'), port);
+    if (firebase != null) {
+      final file = File('${server._dir.path}/firebase.json')
+        ..writeAsStringSync(jsonEncode(firebase));
+      final result = await Process.run(
+          _binary, ['import-firebase', file.path, ...server._options]);
+      if (result.exitCode != 0) fail('${result.stdout}${result.stderr}');
+    }
+    final result = await Process.run(
+        _binary, ['superuser', 'upsert', _admin, password, ...server._options]);
     if (result.exitCode != 0) fail('${result.stdout}${result.stderr}');
     await server.resume();
     server.admin = PocketBase(server.url);
@@ -178,6 +186,7 @@ class Other {
           method: 'POST', body: body);
 
   Future<String> create(String name, List<Map<String, dynamic>> roles) async =>
-      (await call('wgs', {'name': name, 'week': thisWeek, 'roles': roles}))[
-          'id'] as String;
+      (await call(
+              'wgs', {'name': name, 'week': thisWeek, 'roles': roles}))['id']
+          as String;
 }

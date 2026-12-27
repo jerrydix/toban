@@ -59,3 +59,7 @@ firestore-tests/package-lock.json
 # PocketBase: the downloaded program and local data
 pocketbase/bin/
 pocketbase/pb_data/
+
+# What the import reads from Firebase, and the key it needs for that
+pocketbase/import/data/
+*firebase-adminsdk*.json

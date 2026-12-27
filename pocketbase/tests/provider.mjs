@@ -68,9 +68,11 @@ export async function startProvider({ port = 0, person = null, returnTo } = {}) 
       return json(200, { access_token: token, token_type: 'Bearer', expires_in: 60 });
     }
 
-    if (url.pathname === '/userinfo') {
+    if (url.pathname.startsWith('/userinfo')) {
       const found = tokens.get((req.headers.authorization ?? '').replace('Bearer ', ''));
-      return found ? json(200, found) : json(401, {});
+      if (!found) return json(401, {});
+      // GitHub lists the addresses separately when the profile hides them.
+      return json(200, url.pathname === '/userinfo/emails' ? found.emails : found);
     }
     return json(404, {});
   });

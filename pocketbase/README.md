@@ -9,6 +9,7 @@ Why and how we get there: [docs/pocketbase-migration.md](../docs/pocketbase-migr
 | `pb_hooks/chores.pb.js` | The addresses the app calls |
 | `pb_hooks/wg.js` | What they do: create, join, leave, tick, save roles, new week |
 | `pb_hooks/server.pb.js` | What only matters on a real server: limits, mail, backups, the web app's files |
+| `import/`, `pb_hooks/firebase*` | Moving over from Firebase, once: [import/README.md](import/README.md) |
 | `Dockerfile`, `compose.yaml` | Backend and web app in one image, and how to run it |
 | `tests/` | Run against a real PocketBase, with a fresh database per file. `provider.mjs` is a small stand-in for Google |
 

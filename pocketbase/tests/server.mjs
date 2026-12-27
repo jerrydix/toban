@@ -20,6 +20,21 @@ const freePort = () => new Promise((resolve) => {
   });
 });
 
+const optionsFor = (dir) => [
+  `--dir=${dir}`,
+  `--hooksDir=${join(root, 'pb_hooks')}`,
+  `--migrationsDir=${join(root, 'pb_migrations')}`,
+];
+
+/** Runs `import-firebase` on the database in [dir]. Never throws. */
+export async function importFile(dir, file, ...flags) {
+  const args = ['import-firebase', file, ...flags, ...optionsFor(dir)];
+  const { code = 0, stdout, stderr } = await promisify(execFile)(binary, args).catch((e) => e);
+  // Without the time PocketBase puts before every message.
+  const output = `${stdout}${stderr}`.replace(/^\d{4}\/\S+ \S+ /gm, '').trim();
+  return { status: code, output };
+}
+
 /**
  * [env] is what compose.yaml would set. [dir] opens existing data, which is
  * left in place afterwards.
@@ -28,11 +43,7 @@ export async function startServer({ env = {}, dir: existing } = {}) {
   if (!existsSync(binary)) throw new Error('Run pocketbase/fetch.sh first');
   const dir = existing ?? mkdtempSync(join(tmpdir(), 'chores-pb-'));
   const options = { env: { ...process.env, ...env } };
-  const args = [
-    `--dir=${dir}`,
-    `--hooksDir=${join(root, 'pb_hooks')}`,
-    `--migrationsDir=${join(root, 'pb_migrations')}`,
-  ];
+  const args = optionsFor(dir);
   await promisify(execFile)(binary, ['superuser', 'upsert', ADMIN, PASSWORD, ...args], options);
 
   const port = await freePort();
@@ -95,6 +106,7 @@ export async function startServer({ env = {}, dir: existing } = {}) {
     url,
     admin,
     anonymous: client(),
+    ADMIN,
     PASSWORD,
     /** A new account, signed in. */
     async user(name = 'Someone') {

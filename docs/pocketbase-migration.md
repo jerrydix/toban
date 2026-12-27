@@ -1,8 +1,8 @@
 # Moving Chores from Firebase to PocketBase
 
-Written 27 December 2026. **Status: phases 1 and 2 are done, 3 and 5 are
-written and need the server**, on the branch `pocketbase`. The live app still
-runs on Firebase.
+Written 27 December 2026. **Status: phases 1 and 2 are done, 3 to 5 are
+written**, on the branch `pocketbase`. The server runs at `chores.jeremydix.com`,
+still empty. The live app still runs on Firebase.
 
 ## Goal
 
@@ -130,21 +130,28 @@ newer, and iPhone. That needs the clients from Google, GitHub and the OIDC
 provider, and an https address, so it is tried on the server from phase 5, which
 is why that one comes before phase 4.
 
-### 4. Import
+### 4. Import (written, not yet tried with the real data)
+
+How to: [pocketbase/import/README.md](../pocketbase/import/README.md).
 
 - An export script reads accounts and Firestore into a git-ignored folder. It
   only reads.
-- An import command creates users, WGs, plans and members. Google and GitHub
+- An import command on the server creates users, WGs, plans and members. Google and GitHub
   accounts are linked by their provider's account id, so a changed or hidden
   email address does not matter.
 - Whether an address was confirmed is taken over too, see phase 3.
-- It prints what does not add up instead of guessing: members without an
-  account, users pointing at a deleted WG, duplicate WG names.
+- It prints what does not add up, and what it did: members without an account,
+  people still listed in a WG they left, duplicate slots or WG names. Where there
+  is a choice, housemates keep seeing what they see today. Anything can be put
+  right in the old app before the real import.
+- A separate comparison checks the result with the old app's own logic.
+- Tried with what the last Firebase version of the app stored in Google's local
+  emulators: 33 accounts and 13 WGs arrived the same, including the rota.
 
 **Done when** a trial run with real data gives the same members, slots, roles and
 ticks for every WG, and the same rota for the next 10 weeks.
 
-### 5. Server (written, not yet on the server)
+### 5. Server (running, not yet tried with a test WG)
 
 How to set it up, update it and restore a backup:
 [pocketbase/README.md](../pocketbase/README.md#on-a-server).
@@ -173,7 +180,9 @@ How to set it up, update it and restore a backup:
 > or point it at the new release.
 
 1. Make Firestore read-only, so nothing is lost during the move.
-2. Empty the server of what was tried on it, then export, import, compare.
+2. Export, import and compare, see
+   [pocketbase/import/README.md](../pocketbase/import/README.md#for-real).
+   `--replace` empties the server of what was tried on it.
 3. Patch the old app one last time: a page saying where to get the new version.
 4. Release 3.0.0 for Android and iOS, then merge. On the server, change `TAG` to
    `latest` and update.
@@ -186,6 +195,7 @@ address back to Firebase. Only ticks made since the switch are lost.
 
 - Remove `firebase.json`, `firestore.rules` and `firestore-tests/`. The live app
   still needs them until then.
+- Remove the import: what that is stands at the top of its README.
 - Remove the Firebase deploy step and its secret from GitHub.
 - Delete the Firebase project last. That also deletes its Google sign-in client,
   so the new server must use a Google client from a **separate** project.
@@ -210,8 +220,9 @@ Checked in PocketBase's documentation or source: password format, sign-in length
 account linking, id format, minimum password length, reset links and realtime
 behaviour. The source on GitHub stops at 0.40.6. Id format, password length,
 sign-in length, realtime, reset links and linking by email address were checked
-again on the real 0.43.3; linking by account id is still to be tried in phase 4.
+again on the real 0.43.3, and so was linking by account id, with stand-ins for
+Google and GitHub.
 
 GitHub's changelog of August 2026: one client can have up to 10 return addresses.
 
-Not checked yet: how many accounts use email sign-in.
+Not checked yet: how many accounts use email sign-in. The trial import says so.
