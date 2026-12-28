@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/adaptive.dart';
+
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
 
@@ -19,7 +21,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Forgot Password")),
+      appBar: pageBar(context, title: const Text("Forgot Password")),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15),

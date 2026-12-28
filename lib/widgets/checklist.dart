@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import 'adaptive.dart';
 
 typedef ChecklistItem = ({String name, IconData icon, bool done});
 
@@ -22,9 +23,7 @@ class _ChecklistState extends State<ChecklistPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: createRolesText(),
-      ),
+      appBar: pageBar(context, title: createRolesText()),
       body: widget.items.isEmpty
           ? _buildNoChores(context)
           : ListView(children: createListTiles(widget.items)),

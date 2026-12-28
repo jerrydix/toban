@@ -12,9 +12,8 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NativeSwitch") {
-      registrar.register(
-        NativeSwitchFactory(messenger: registrar.messenger()), withId: NativeSwitchFactory.id)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NativeBridge") {
+      NativeBridge.register(with: registrar)
     }
   }
 }

@@ -4,6 +4,7 @@ import 'package:chores/user_auth/widgets/form_container.dart';
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import '../../l10n/app_localizations.dart';
+import '../../widgets/adaptive.dart';
 import '../auth_flow.dart';
 import '../widgets/provider_buttons.dart';
 
@@ -94,26 +95,7 @@ class _SignUpPageState extends State<SignUpPage> {
                 const SizedBox(
                   height: 30,
                 ),
-                Material(
-                  color: Theme.of(context).colorScheme.primary,
-                  borderRadius: BorderRadius.circular(30),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(30),
-                    splashColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.25),
-                    enableFeedback: true,
-                    onTap: _signUp,
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 400),
-                      width: double.infinity,
-                      height: 45,
-                      decoration: BoxDecoration(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: Center(child: Text(loc.signup_b, style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold, fontSize: 17),)),
-                    ),
-                  ),
-                ),
+                MainButton(label: loc.signup_b, onPressed: _signUp),
                 const SizedBox(height: 20,),
                 const ProviderButtons(),
                 Row(mainAxisAlignment: MainAxisAlignment.center,

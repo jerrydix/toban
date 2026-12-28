@@ -7,6 +7,7 @@ import 'package:chores/data/session.dart';
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import '../../l10n/app_localizations.dart';
+import '../../widgets/adaptive.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -17,7 +18,6 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _emailResetController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final enterButton = Keybinding.from({LogicalKeyboardKey.enter});
 
@@ -43,7 +43,6 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     Keybinder.remove(enterButton, onPressed);
     _emailController.dispose();
-    _emailResetController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -51,59 +50,19 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _resetPassword() async {
     final errorColor = Theme.of(context).colorScheme.error;
     final loc = AppLocalizations.of(context)!;
+    final email = await askForEmail(
+      context,
+      title: loc.reset_pw,
+      message: loc.reset_pw_t,
+      action: loc.reset_pw_b,
+    );
+    if (email == null) return;
     try {
-      await Session.requestPasswordReset(_emailResetController.text.trim());
+      await Session.requestPasswordReset(email.trim());
     } catch (e) {
       debugPrint('Password reset failed: $e');
       showAuthError(authErrorMessage(e, loc), errorColor);
     }
-  }
-
-  Future openForgotPasswordDialog() async {
-    return showDialog(
-        barrierDismissible: true,
-        //animationType: DialogTransitionType.fade,
-        //duration: const Duration(milliseconds: 300),
-        context: context,
-        builder: (context) {
-          return StatefulBuilder(builder: (context, setState) {
-            return AlertDialog(
-              title: Text(AppLocalizations.of(context)!.reset_pw),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(AppLocalizations.of(context)!.reset_pw_t),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _emailResetController,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      hintText: AppLocalizations.of(context)!.email,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                    onPressed: () {
-                      _emailResetController.clear();
-                      Navigator.pop(context);
-                    },
-                    child: Text(AppLocalizations.of(context)!.cancel)),
-                TextButton(
-                    onPressed: () {
-                      _resetPassword();
-                      _emailResetController.clear();
-                      Navigator.pop(context);
-                    },
-                    child: Text(AppLocalizations.of(context)!.reset_pw_b)),
-              ],
-            );
-          });
-        }).then((value) => _emailResetController.clear());
   }
 
   @override
@@ -154,9 +113,7 @@ class _LoginPageState extends State<LoginPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 2.5, right: 2),
                       child: InkWell(
-                          onTap: () {
-                            openForgotPasswordDialog();
-                          },
+                          onTap: _resetPassword,
                           borderRadius: BorderRadius.circular(8),
                           child: Text(
                             loc.forgot_pw,
@@ -171,36 +128,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(
                     height: 20,
                   ),
-                  Material(
-                    color: Theme.of(context).colorScheme.primary,
-                    borderRadius: BorderRadius.circular(30),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(30),
-                      splashColor: Theme.of(context)
-                          .colorScheme
-                          .onPrimary
-                          .withValues(alpha: 0.25),
-                      enableFeedback: true,
-                      onTap: _signIn,
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 400),
-                        width: double.infinity,
-                        height: 45,
-                        decoration: BoxDecoration(
-                          color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        child: Center(
-                            child: Text(
-                          loc.login_b,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.onPrimary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 17),
-                        )),
-                      ),
-                    ),
-                  ),
+                  MainButton(label: loc.login_b, onPressed: _signIn),
                   const SizedBox(
                     height: 20,
                   ),

@@ -206,6 +206,7 @@ class _DashboardViewState extends State<DashboardView> {
                 ),
               ),
               SecondaryCard(data: secondaryData),
+              SizedBox(height: nav_bar.NavBarMetrics.coveredHeightOf(context)),
             ],
           ),
         ),

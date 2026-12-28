@@ -5,7 +5,10 @@ import 'package:chores/widgets/wg_list_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/l10n/app_localizations.dart';
 import '../data/wg_repository.dart';
+import '../native/controls.dart';
+import '../native/native_view.dart';
 import '../utils/busy.dart';
+import '../widgets/adaptive.dart';
 import 'package:week_of_year/date_week_extensions.dart';
 
 /// Default roles & chores seeded into a new WG when "use template" is checked.
@@ -87,31 +90,14 @@ class _WGSelectionState extends State<WGSelection> {
     super.dispose();
   }
 
-  Future openLogoutDialog() => showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(
-            AppLocalizations.of(context)!.logout_t,
-            style: const TextStyle(fontSize: 20),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-                child: Text(AppLocalizations.of(context)!.cancel)),
-            TextButton(
-                onPressed: () {
-                  // As in settings: unwind to Wrapper, which shows the login
-                  // page once the session is gone.
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                  Session.signOut();
-                },
-                child: Text(AppLocalizations.of(context)!.confirm)),
-          ],
-        );
-      });
+  Future<void> _logout() async {
+    final loc = AppLocalizations.of(context)!;
+    if (!await confirm(context, title: loc.logout_t) || !mounted) return;
+    // As in settings: unwind to Wrapper, which shows the login page once the
+    // session is gone.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    Session.signOut();
+  }
 
   Future openNewWGDialog() {
     return showDialog(
@@ -215,14 +201,14 @@ class _WGSelectionState extends State<WGSelection> {
         stream: _wgs,
         builder: (BuildContext context, AsyncSnapshot<List<WgEntry>> snapshot) {
           return Scaffold(
-            appBar: AppBar(
+            appBar: pageBar(
+              context,
               title: Text(AppLocalizations.of(context)!.select_wg),
-              actions: <Widget>[
-                Container(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: ElevatedButton(onPressed: () {
-                    openLogoutDialog();
-                  }, child: Text(AppLocalizations.of(context)!.logout)),
+              actions: [
+                BarButton.text(
+                  label: AppLocalizations.of(context)!.logout,
+                  onPressed: _logout,
+                  raised: true,
                 ),
               ],
             ),
@@ -231,6 +217,7 @@ class _WGSelectionState extends State<WGSelection> {
               _ when snapshot.hasError => LoadFailed(error: snapshot.error),
               null => const Center(child: CircularProgressIndicator()),
               final wgs => ListView.separated(
+                  padding: EdgeInsets.only(bottom: roomForButton(context)),
                   itemCount: wgs.length,
                   itemBuilder: (BuildContext context, int index) {
                     final wg = wgs[index];
@@ -249,12 +236,17 @@ class _WGSelectionState extends State<WGSelection> {
                   ),
                 ),
             },
-            floatingActionButton: FloatingActionButton(
-              onPressed: () {
-                openNewWGDialog();
-              },
-              child: const Icon(Icons.add),
-            ),
+            floatingActionButton: hasNativeControls(context)
+                ? NativeButton.symbol(
+                    'plus',
+                    label: AppLocalizations.of(context)!.new_wg,
+                    prominent: true,
+                    onPressed: openNewWGDialog,
+                  )
+                : FloatingActionButton(
+                    onPressed: openNewWGDialog,
+                    child: const Icon(Icons.add),
+                  ),
           );
         },
       );

@@ -340,6 +340,17 @@ void main() {
       expect(places.toSet(), hasLength(1));
     });
 
+    testWidgets('can show its last row next to the button', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(402, 300));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await openEditor(tester);
+      await tester.drag(
+          find.byType(ReorderableListView).first, const Offset(0, -2000));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getBottomLeft(find.text('same').last).dy,
+          lessThan(tester.getTopLeft(find.byIcon(Icons.menu)).dy - 16));
+    });
+
     testWidgets('saves what was changed', (tester) async {
       await openEditor(tester);
       await deleteFirstRole(tester);

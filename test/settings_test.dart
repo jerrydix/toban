@@ -1,15 +1,14 @@
-import 'dart:async';
-
 import 'package:chores/data/userprefs.dart';
 import 'package:chores/l10n/app_localizations.dart';
+import 'package:chores/native/controls.dart';
 import 'package:chores/views/settings.dart';
-import 'package:chores/widgets/native_switch.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'iphone.dart';
 
 void main() {
   test('every reminder interval fires on the days its label promises', () {
@@ -20,85 +19,10 @@ void main() {
     expect(reminderWeekdays(Intervals.every), [1, 2, 3, 4, 5, 6, 7]);
   });
 
-  final messenger =
-      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
-  // The native views an iPhone would create, by their id.
-  final created = <int, Map>{};
-  setUp(() {
-    created.clear();
-    messenger.setMockMethodCallHandler(SystemChannels.platform_views,
-        (call) async {
-      if (call.method != 'create') return null;
-      final args = call.arguments as Map;
-      created[args['id'] as int] = const StandardMessageCodec()
-          .decodeMessage(ByteData.sublistView(args['params'] as Uint8List)) as Map;
-      return null;
-    });
-  });
-  tearDown(() =>
-      messenger.setMockMethodCallHandler(SystemChannels.platform_views, null));
-
-  group('the native switch', () {
-    late List<Map> shown;
-    late MethodChannel channel;
-
-    /// Shows a switch that is off and waits for [save] when it is used.
-    Future<void> pumpSwitch(WidgetTester tester, Future<bool> Function() save,
-        {Brightness brightness = Brightness.light}) async {
-      shown = [];
-      var value = false;
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData(brightness: brightness),
-        home: StatefulBuilder(
-          builder: (context, setState) => NativeSwitch(
-            value: value,
-            label: 'Reminders',
-            onChanged: (on) async {
-              if (await save()) setState(() => value = on);
-            },
-          ),
-        ),
-      ));
-      await tester.pump();
-      channel = MethodChannel('toban/switch/${created.keys.single}');
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        shown.add(call.arguments as Map);
-        return null;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    }
-
-    Future<void> use(WidgetTester tester, bool on) async {
-      unawaited(messenger.handlePlatformMessage(
-          channel.name,
-          channel.codec.encodeMethodCall(MethodCall('changed', on)),
-          (_) {}));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('starts out with what is saved', (tester) async {
-      await pumpSwitch(tester, () async => true, brightness: Brightness.dark);
-      expect(created.values.single,
-          allOf(containsPair('on', false), containsPair('dark', true),
-              containsPair('label', 'Reminders')));
-    });
-
-    testWidgets('is left alone after a change that was saved', (tester) async {
-      await pumpSwitch(tester, () async => true);
-      await use(tester, true);
-      expect(shown, isEmpty);
-    });
-
-    testWidgets('goes back after a change that was not', (tester) async {
-      await pumpSwitch(tester, () async => false);
-      await use(tester, true);
-      expect(shown.single, containsPair('on', false));
-    });
-  });
-
   for (final language in AppLocalizations.supportedLocales) {
     testWidgets('on an iPhone the rows line up and show it all in $language',
         (tester) async {
+      final phone = FakeIPhone();
       SharedPreferences.setMockInitialValues({'notInterval': 1});
       await UserPreferences.init();
       tester.view
@@ -116,14 +40,29 @@ void main() {
       await tester.pumpAndSettle();
       final loc = AppLocalizations.of(tester.element(find.byType(Settings)))!;
 
-      final arrows = find.byIcon(CupertinoIcons.chevron_forward);
-      expect(arrows, findsNWidgets(7));
+      final pages = find.byIcon(CupertinoIcons.chevron_forward);
+      final menus = find.byIcon(CupertinoIcons.chevron_up_chevron_down);
+      expect(pages, findsNWidgets(3));
+      expect(menus, findsNWidgets(4));
       expect(find.byType(NativeSwitch), findsNWidgets(2));
-      final end = tester.getTopRight(arrows.first).dx;
+      final end = tester.getTopRight(pages.first).dx;
       expect(end, greaterThan(402 - 16 - 24));
-      for (var i = 1; i < 7; i++) {
-        expect(tester.getTopRight(arrows.at(i)).dx, end);
+      for (final arrow in [
+        for (var i = 0; i < 3; i++) pages.at(i),
+        for (var i = 0; i < 4; i++) menus.at(i),
+      ]) {
+        expect(tester.getTopRight(arrow).dx, end);
       }
+
+      // The menu opens at the row that was tapped.
+      phone.answer = (_) => null;
+      await tester.tap(find.text(loc.theme));
+      await tester.pumpAndSettle();
+      final place = (phone.asked.single.arguments as Map)['place'] as List;
+      expect(place[0] + place[2], closeTo(402 - 16, 1));
+      expect(place[1], lessThan(tester.getTopLeft(find.text(loc.theme)).dy));
+      expect(place[1] + place[3],
+          greaterThan(tester.getBottomLeft(find.text(loc.theme)).dy));
 
       for (final text in [loc.sys, loc.friday, loc.algo_rotating]) {
         final shown = tester.renderObject<RenderParagraph>(find.descendant(

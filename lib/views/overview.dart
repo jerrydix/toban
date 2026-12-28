@@ -306,6 +306,7 @@ class _OverviewState extends State<Overview> {
         columns: _generateColumns(),
         rows: _generateRows(),
         columnSpacing: 0,
+        bottomMargin: NavBarMetrics.coveredHeightOf(context),
       ),
     );
   }

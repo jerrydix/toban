@@ -7,7 +7,10 @@ import 'package:chores/member_manager.dart';
 
 import '../data/wg_repository.dart';
 import '../l10n/app_localizations.dart';
+import '../native/controls.dart';
+import '../native/native_view.dart';
 import '../utils/chore_icons.dart';
+import '../widgets/adaptive.dart';
 import '../widgets/load_failed.dart';
 
 class TaskItem {
@@ -232,7 +235,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
     if (_loading || _loadError != null) {
       return Scaffold(
         // Keeps the back button: iOS has no other way out of this page.
-        appBar: AppBar(title: Text(loc.role_task_settings)),
+        appBar: pageBar(context, title: Text(loc.role_task_settings)),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : LoadFailed(
@@ -248,7 +251,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(loc.role_task_settings)),
+      appBar: pageBar(context, title: Text(loc.role_task_settings)),
       body: lists.isEmpty
           ? Center(
               child: Column(
@@ -270,7 +273,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
           : ReorderableListView.builder(
         onReorder: _onRoleReorder,
         buildDefaultDragHandles: false,
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, roomForButton(context)),
         itemCount: lists.length,
         itemBuilder: (context, roleIndex) {
           final list = lists[roleIndex];
@@ -293,11 +296,25 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
           );
         },
       ),
-      floatingActionButtonLocation: ExpandableFab.location,
+      floatingActionButtonLocation: hasNativeControls(context)
+          ? FloatingActionButtonLocation.endFloat
+          : ExpandableFab.location,
       // The button only appears once the roles are there. It spans the whole
       // page, so the usual zoom would make it fly across.
       floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
-      floatingActionButton: ExpandableFab(
+      floatingActionButton: hasNativeControls(context)
+          ? NativeButton.menu(
+              'plus',
+              label: loc.add,
+              prominent: true,
+              options: [
+                (title: loc.add_role, symbol: 'person.badge.plus'),
+                (title: loc.add_chore, symbol: 'text.badge.plus'),
+              ],
+              onChosen: (index) =>
+                  index == 0 ? _openRoleDialog() : _openChoreDialog(),
+            )
+          : ExpandableFab(
         distance: 70,
         type: ExpandableFabType.up,
         childrenAnimation: ExpandableFabAnimation.none,
@@ -358,28 +375,15 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
   Future<void> _confirmDeleteRole(int roleIndex) async {
     final loc = AppLocalizations.of(context)!;
     final role = lists[roleIndex];
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(loc.delete_role_t(role.title)),
-        content: Text(
-          role.items.isNotEmpty
-              ? loc.delete_role_desc
-              : loc.delete_role_empty,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(loc.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(loc.delete),
-          ),
-        ],
-      ),
+    final confirmed = await confirm(
+      context,
+      title: loc.delete_role_t(role.title),
+      message: role.items.isNotEmpty
+          ? loc.delete_role_desc
+          : loc.delete_role_empty,
+      action: loc.delete,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     setState(() => lists.removeAt(roleIndex));
     _scheduleSave();
   }
