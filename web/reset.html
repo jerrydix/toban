@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!-- Where the link in the password email leads (see
+     pocketbase/pb_migrations/1799000000_english_emails.js). The token is behind the #. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>toban – New password</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    /* The colours are those of the app, see lib/utils/brand_colors.dart. */
+    :root { --text: #231a14; --soft: #57483d; --back: #fffaf3; --card: #fcf2e5; --field: #fffaf3; --line: #87756a; --main: #c2343a; --on-main: #fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --text: #f1e5db; --soft: #d5c4b7; --back: #181210; --card: #251d19; --field: #181210; --line: #9e8d81; --main: #f26b6e; --on-main: #2b0205; }
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1rem; font: 1rem/1.5 system-ui, sans-serif; color: var(--text); background: var(--back); }
+    img { width: 6rem; height: 6rem; margin-bottom: 1.5rem; }
+    main { width: 100%; max-width: 25rem; padding: 1.75rem 1.5rem; border-radius: 1.25rem; background: var(--card); }
+    h1 { margin: 0 0 .5rem; font-size: 1.4rem; line-height: 1.3; }
+    p { margin: 0 0 1.25rem; color: var(--soft); overflow-wrap: anywhere; }
+    label { display: block; margin: 0 0 1rem; font-size: .9rem; font-weight: 600; }
+    input:not([type=checkbox]) { display: block; width: 100%; margin-top: .35rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: .75rem; font: inherit; font-size: 1rem; font-weight: 400; color: var(--text); background: var(--field); }
+    label.show { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+    input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--main); }
+    :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+    button, .button { display: block; width: 100%; padding: .7rem 1.25rem; border: 0; border-radius: 2rem; font: inherit; font-weight: 600; text-align: center; text-decoration: none; color: var(--on-main); background: var(--main); cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    #error { margin: 0 0 1rem; font-weight: 600; color: var(--main); }
+  </style>
+</head>
+<body>
+  <img src="icons/Icon-192.png" alt="toban">
+  <main>
+    <form id="form" hidden>
+      <h1>Choose a new password</h1>
+      <p id="account"></p>
+      <!-- Tells password managers which account this is for. -->
+      <input id="email" type="email" autocomplete="username" hidden>
+      <label>New password
+        <input id="password" type="password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <label>Repeat password
+        <input id="repeat" type="password" autocomplete="new-password" required>
+      </label>
+      <label class="show"><input id="show" type="checkbox"> Show password</label>
+      <p id="error" role="alert" hidden></p>
+      <button id="save">Save password</button>
+    </form>
+    <div id="done" role="status" hidden>
+      <h1>Password changed</h1>
+      <p>You can now sign in with your new password. All your devices have been signed out.</p>
+      <a class="button" href="/">Open toban</a>
+    </div>
+    <div id="expired" role="status" hidden>
+      <h1>This link no longer works</h1>
+      <p>It has expired or was already used. In toban, tap “Forgot password?” to get a new one.</p>
+      <a class="button" href="/">Open toban</a>
+    </div>
+    <noscript><p>Please switch on JavaScript to choose a new password.</p></noscript>
+  </main>
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var token = location.hash.slice(1);
+      function show(id) {
+        ['form', 'done', 'expired'].forEach(function (other) { $(other).hidden = other !== id; });
+      }
+      function fail(message) {
+        $('error').textContent = message;
+        $('error').hidden = !message;
+      }
+
+      // Only to look nice: the server checks the token.
+      var claims;
+      try {
+        claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      } catch (_) { /* no token */ }
+      if (!claims || claims.exp * 1000 < Date.now()) return show('expired');
+      if (claims.email) {
+        $('email').value = claims.email;
+        $('account').textContent = 'For ' + claims.email;
+      } else {
+        $('account').textContent = 'For your toban account';
+      }
+      show('form');
+
+      $('show').onchange = function () {
+        $('password').type = $('repeat').type = this.checked ? 'text' : 'password';
+      };
+      $('form').onsubmit = async function (event) {
+        event.preventDefault();
+        fail('');
+        if ($('password').value !== $('repeat').value) return fail('The passwords are not the same.');
+        $('save').disabled = true;
+        try {
+          var answer = await fetch('/api/collections/users/confirm-password-reset', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              token: token, password: $('password').value, passwordConfirm: $('repeat').value,
+            }),
+          });
+          if (answer.ok) {
+            // Used up, and not something to keep in the history.
+            history.replaceState(null, '', location.pathname);
+            return show('done');
+          }
+          var problems = (await answer.json().catch(function () { return {}; })).data || {};
+          if (problems.token) return show('expired');
+          fail(answer.status === 429 ? 'Too many tries. Please wait a moment.'
+            : problems.password ? 'Please choose a different password, with 8 to 71 characters.'
+              : 'Something went wrong. Please try again.');
+        } catch (_) {
+          fail('No connection. Please try again.');
+        } finally {
+          $('save').disabled = false;
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

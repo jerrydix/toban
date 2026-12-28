@@ -2,7 +2,7 @@
 // mail, making backups and serving the web app.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer as createTcp } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -54,6 +54,7 @@ before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'chores-live-'));
   mkdirSync(join(dir, 'web'));
   writeFileSync(join(dir, 'web/index.html'), '<title>toban</title>');
+  copyFileSync(new URL('../../web/reset.html', import.meta.url), join(dir, 'web/reset.html'));
   writeFileSync(join(dir, 'web/main.dart.wasm'), Buffer.alloc(100_000, 'chores'));
   server = await startServer({
     env: {
@@ -142,12 +143,12 @@ describe('a forgotten password', () => {
     const mail = await until(() => mails.find((m) => m.includes(me.email)), 'the mail');
     const text = mail.replace(/=\r?\n/g, '').replace(/=3D/g, '=');
     assert.match(text, /^From: .*toban.*<chores@jeremydix\.com>/m);
-    const link = text.match(/https:\/\/[^"\s]*confirm-password-reset\/([\w.-]+)/);
-    assert.ok(link?.[0].startsWith(`${APP_URL}/_/#/`), link?.[0] ?? text);
+    const link = text.match(/https:\/\/[^"\s]*#([\w.-]+)/);
+    assert.ok(link?.[0].startsWith(`${APP_URL}/reset.html#`), link?.[0] ?? text);
 
-    // The page belongs to the dashboard but has to open for everybody.
-    const page = await fetch(`${server.url}/_/`, { headers: { 'X-Forwarded-For': visitor } });
-    assert.equal(page.status, 200);
+    // Served from the web app, see web/reset.html.
+    const page = await fetch(`${server.url}/reset.html`, { headers: { 'X-Forwarded-For': visitor } });
+    assert.match(await page.text(), /confirm-password-reset/);
     const password = 'a-new-password';
     assert.equal((await from(visitor, 'POST', '/api/collections/users/confirm-password-reset',
       { token: link[1], password, passwordConfirm: password })).status, 204);
