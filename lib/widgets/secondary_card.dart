@@ -148,7 +148,7 @@ class _MemberCardState extends State<_MemberCard> {
                   // Guard against 0/0 when a member has no tasks
                   maxValue: items.isEmpty ? 1 : items.length.toDouble(),
                   animationDuration: 4,
-                  fullProgressColor: colors.error,
+                  fullProgressColor: colors.tertiary,
                   onGetText: (_) => Text("$done/${items.length}"),
                   valueNotifier: ValueNotifier(done.toDouble()),
                 ),

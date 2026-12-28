@@ -1,7 +1,8 @@
-/* For about.html, privacy.html and terms.html. */
-:root { --text: #1d2326; --soft: #5b666b; --back: #fff; --line: #dfe4e6; --link: #c2343a; }
+/* For about.html, privacy.html and terms.html. The colours are those of the app,
+   see lib/utils/brand_colors.dart. */
+:root { --text: #231a14; --soft: #57483d; --back: #fffaf3; --line: #f0e0cb; --link: #c2343a; }
 @media (prefers-color-scheme: dark) {
-  :root { --text: #e6eaec; --soft: #a3aeb3; --back: #101415; --line: #2c3437; --link: #ff8a8d; }
+  :root { --text: #f1e5db; --soft: #d5c4b7; --back: #181210; --line: #3b312b; --link: #f26b6e; }
 }
 body { margin: 0 auto; max-width: 42rem; padding: 2rem 1.25rem 4rem; font: 1rem/1.6 system-ui, sans-serif; color: var(--text); background: var(--back); }
 header { display: flex; align-items: center; gap: 1rem; }

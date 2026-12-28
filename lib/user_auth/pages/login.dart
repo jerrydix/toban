@@ -172,14 +172,14 @@ class _LoginPageState extends State<LoginPage> {
                     height: 20,
                   ),
                   Material(
-                    color: Theme.of(context).colorScheme.secondary,
+                    color: Theme.of(context).colorScheme.primary,
                     borderRadius: BorderRadius.circular(30),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(30),
                       splashColor: Theme.of(context)
                           .colorScheme
-                          .surfaceTint
-                          .withValues(alpha: 0.75),
+                          .onPrimary
+                          .withValues(alpha: 0.25),
                       enableFeedback: true,
                       onTap: _signIn,
                       child: Container(
@@ -194,7 +194,7 @@ class _LoginPageState extends State<LoginPage> {
                             child: Text(
                           loc.login_b,
                           style: TextStyle(
-                              color: Theme.of(context).colorScheme.surface,
+                              color: Theme.of(context).colorScheme.onPrimary,
                               fontWeight: FontWeight.bold,
                               fontSize: 17),
                         )),

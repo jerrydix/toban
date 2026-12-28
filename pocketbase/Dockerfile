@@ -9,7 +9,7 @@ COPY pocketbase/fetch.sh /pocketbase/
 RUN /pocketbase/fetch.sh && mkdir /data
 
 FROM alpine:3.25
-LABEL org.opencontainers.image.source=https://github.com/jerrydix/chores
+LABEL org.opencontainers.image.source=https://github.com/jerrydix/toban
 COPY --from=download /pocketbase/bin/pocketbase /usr/local/bin/
 COPY pocketbase/pb_migrations /app/pb_migrations
 COPY pocketbase/pb_hooks /app/pb_hooks

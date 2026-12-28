@@ -80,7 +80,8 @@ class _WGListTileState extends State<WGListTile> {
             backStrokeWidth: 3,
             maxValue: widget.maxMembers.toDouble(),
             animationDuration: 1,
-            fullProgressColor: Theme.of(context).colorScheme.error,
+            // Not red: that is the colour of the ones with room left.
+            fullProgressColor: Theme.of(context).colorScheme.outline,
             onGetText: (_) {
               return Text("${widget.count}/${widget.maxMembers}");
             },

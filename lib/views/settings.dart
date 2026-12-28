@@ -343,8 +343,9 @@ class _SettingsState extends State<Settings> {
   TextSpan makeLink(String name, Uri uri) {
     return TextSpan(
       text: '$name\n',
-      style: const TextStyle(
-          color: Colors.blue, decoration: TextDecoration.underline),
+      style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
+          decoration: TextDecoration.underline),
       recognizer: TapGestureRecognizer()
         ..onTap = () {
           launchUrl(uri);

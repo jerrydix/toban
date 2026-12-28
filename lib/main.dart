@@ -8,6 +8,7 @@ import 'data/backend.dart';
 import 'data/browser.dart';
 import 'data/session.dart';
 import 'data/userprefs.dart';
+import 'utils/brand_colors.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -84,18 +85,12 @@ class MyAppState extends State<MyApp> {
     });
   }
 
+  /// [scheme] holds the colours of the phone, if it has any.
   ThemeData setThemeData(ColorScheme? scheme, Brightness brightness) {
-    if (scheme != null) {
-      return ThemeData(
-        useMaterial3: true,
-        brightness: brightness,
-        colorScheme: scheme,
-      );
-    }
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      colorSchemeSeed: Colors.white,
+      colorScheme: scheme ?? brandScheme(brightness),
     );
   }
 

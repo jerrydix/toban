@@ -95,11 +95,11 @@ class _SignUpPageState extends State<SignUpPage> {
                   height: 30,
                 ),
                 Material(
-                  color: Theme.of(context).colorScheme.secondary,
+                  color: Theme.of(context).colorScheme.primary,
                   borderRadius: BorderRadius.circular(30),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(30),
-                    splashColor: Theme.of(context).colorScheme.surfaceTint.withValues(alpha: 0.75),
+                    splashColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.25),
                     enableFeedback: true,
                     onTap: _signUp,
                     child: Container(
@@ -110,7 +110,7 @@ class _SignUpPageState extends State<SignUpPage> {
                         color: Colors.transparent,
                         borderRadius: BorderRadius.circular(30),
                       ),
-                      child: Center(child: Text(loc.signup_b, style: TextStyle(color: Theme.of(context).colorScheme.surface, fontWeight: FontWeight.bold, fontSize: 17),)),
+                      child: Center(child: Text(loc.signup_b, style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontWeight: FontWeight.bold, fontSize: 17),)),
                     ),
                   ),
                 ),

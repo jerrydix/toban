@@ -31,6 +31,7 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>toban</title>
+  <meta name="theme-color" content="#fffaf3">
   <link rel="manifest" href="manifest.json">
 
   <!--
@@ -66,8 +67,24 @@
   <link rel="preload" href="assets/FontManifest.json" as="fetch" crossorigin>
   <link rel="preload" href="assets/fonts/MaterialIcons-Regular.otf" as="fetch" crossorigin>
 
+  <script>
+    // Light or dark like the app that comes after the loading screen: as chosen
+    // in its settings (1 light, 2 dark), otherwise as the browser prefers.
+    (function () {
+      var chosen;
+      try {
+        chosen = localStorage.getItem('flutter.theme');
+      } catch (_) { /* storage is blocked */ }
+      if (chosen === '2' || (chosen !== '1' &&
+          matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.className = 'dark';
+        document.querySelector('meta[name=theme-color]').content = '#181210';
+      }
+    })();
+  </script>
+
   <style>
-    /* Same look as the splash screen on the phones. */
+    /* The colours are those of the app, see lib/utils/brand_colors.dart. */
     #splash {
       position: fixed;
       inset: 0;
@@ -77,8 +94,11 @@
       align-items: center;
       justify-content: center;
       gap: 32px;
-      background: #333b3f;
+      background: #fffaf3;
       transition: opacity 0.2s;
+    }
+    .dark #splash {
+      background: #181210;
     }
     #splash.done {
       opacity: 0;
@@ -88,8 +108,8 @@
       width: 32px;
       height: 32px;
       box-sizing: border-box;
-      border: 3px solid rgba(255, 255, 255, 0.25);
-      border-top-color: #fff;
+      border: 3px solid rgba(229, 72, 77, 0.25);
+      border-top-color: #e5484d;
       border-radius: 50%;
       animation: splash-spin 0.9s linear infinite;
     }
