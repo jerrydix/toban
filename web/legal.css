@@ -1,0 +1,19 @@
+/* For privacy.html and terms.html. */
+:root { --text: #1d2326; --soft: #5b666b; --back: #fff; --line: #dfe4e6; --link: #c2343a; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #e6eaec; --soft: #a3aeb3; --back: #101415; --line: #2c3437; --link: #ff8a8d; }
+}
+body { margin: 0 auto; max-width: 42rem; padding: 2rem 1.25rem 4rem; font: 1rem/1.6 system-ui, sans-serif; color: var(--text); background: var(--back); }
+header { display: flex; align-items: center; gap: 1rem; }
+header img { width: 3.5rem; height: 3.5rem; }
+header strong { font-size: 1.5rem; }
+nav { margin-left: auto; }
+a { color: var(--link); }
+h1 { font-size: 1.6rem; line-height: 1.25; margin: 2.5rem 0 .25rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .25rem; }
+p, ul { margin: .5rem 0; }
+ul { padding-left: 1.25rem; }
+li { margin: .35rem 0; }
+.date { color: var(--soft); }
+section + section { margin-top: 4rem; border-top: 1px solid var(--line); }
+footer { margin-top: 4rem; border-top: 1px solid var(--line); padding-top: 1rem; }
