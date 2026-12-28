@@ -53,7 +53,7 @@ jobs:
           # Pinning the release skips the extra build shorebird otherwise runs
           # just to guess which release to patch (452s in run #132, on whatever
           # Flutter is newest that day). Bump this when you cut a new release.
-          args: --release-version=3.0.0+7 --track=stable --allow-native-diffs -- --no-tree-shake-icons
+          args: --release-version=3.0.1+8 --track=stable --allow-native-diffs -- --no-tree-shake-icons
           platform: android
 
       - name: 📝 Output Patch Version

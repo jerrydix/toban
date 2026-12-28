@@ -1,4 +1,4 @@
-package com.example.chores
+package com.jeremydix.toban
 
 import io.flutter.embedding.android.FlutterActivity
 

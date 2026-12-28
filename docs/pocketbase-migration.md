@@ -187,8 +187,10 @@ import does not arrive on the new server.
 1. Import the data on the server and compare, see
    [pocketbase/import/README.md](../pocketbase/import/README.md#for-real).
    `--replace` empties the server of what was tried on it.
-2. Release 3.0.0 with Shorebird. It installs over the old app.
-3. Merge into `main`. From then on every push to `main` patches 3.0.0, no longer
+2. Release 3.0.1 with Shorebird. Since 3.0.1 the app has an ID of its own,
+   `com.jeremydix.toban`, so it is installed next to the old one, which can be
+   deleted. 3.0.0 still had the old ID.
+3. Merge into `main`. From then on every push to `main` patches 3.0.1, no longer
    2.3.0, which could not run the new code. The web app is no longer sent to
    Firebase Hosting, where it would look for its server in the wrong place.
 4. On the server, change `TAG` to `latest` and update.
