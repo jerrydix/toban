@@ -79,20 +79,24 @@ class TestServer {
     final result = await Process.run(
         _binary, ['superuser', 'upsert', _admin, password, ...server._options]);
     if (result.exitCode != 0) fail('${result.stdout}${result.stderr}');
-    for (var ports = 1;; ports++) {
-      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      server._port = probe.port;
-      await probe.close();
-      final error = await server._serve();
-      if (error == null) break;
-      // Somebody else can get the port before PocketBase does.
-      if (ports == 5 || !error.contains('address already in use')) fail(error);
-    }
+    await server._serveAnywhere();
     server.admin = PocketBase(server.url);
     await server.admin
         .collection('_superusers')
         .authWithPassword(_admin, password);
     return server;
+  }
+
+  Future<void> _serveAnywhere() async {
+    for (var ports = 1;; ports++) {
+      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      _port = probe.port;
+      await probe.close();
+      final error = await _serve();
+      if (error == null) return;
+      // Somebody else can get the port before PocketBase does.
+      if (ports == 5 || !error.contains('address already in use')) fail(error);
+    }
   }
 
   /// On the same port as before, which is the one the app knows.
@@ -139,6 +143,19 @@ class TestServer {
       await body();
     } finally {
       await resume();
+    }
+  }
+
+  /// For use in an [outage]: runs [body] while the server is back, but not yet
+  /// where the app looks for it.
+  Future<void> unnoticed(Future<void> Function(PocketBase admin) body) async {
+    final known = _port;
+    try {
+      await _serveAnywhere();
+      await body(PocketBase(url, authStore: admin.authStore));
+    } finally {
+      await pause();
+      _port = known;
     }
   }
 

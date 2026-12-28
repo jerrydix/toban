@@ -24,13 +24,14 @@ late PocketBase pb;
 Future<void> connectBackend({String? url}) async {
   final prefs = await SharedPreferences.getInstance();
   const key = 'session';
+  final live = _LiveConnection();
   pb = PocketBase(
     url ?? backendUrl,
     authStore: AsyncAuthStore(
       save: (data) async => prefs.setString(key, data),
       initial: prefs.getString(key),
     ),
-    httpClientFactory: () => _TimeoutClient(http.Client()),
+    httpClientFactory: () => _Client(http.Client(), live),
   );
   // Looks pointless, but only with a listener does the package notice that the
   // connection for live changes is gone. Without one it goes on sending
@@ -110,7 +111,13 @@ Stream<T> watch<T>(String topic, Future<T> Function() load) {
     onListen: () {
       lifecycle = AppLifecycleListener(onResume: reload);
       reload();
-      subscribe();
+      // On every connection the package also sends the subscriptions by itself,
+      // and when that fails nobody can catch it: it drops the future. Its
+      // listener runs in the zone that subscribed, so the error ends up here.
+      // Nothing left to do about it, [_Client] has seen it too.
+      runZonedGuarded(subscribe, (e, _) {
+        debugPrint('Sending the subscriptions failed: $e');
+      });
     },
     onCancel: () {
       cancelled = true;
@@ -128,16 +135,62 @@ Stream<T> watch<T>(String topic, Future<T> Function() load) {
 
 /// Gives up on a server that does not answer. Without this a tick made on a
 /// network that swallows everything would never be reported as unsaved.
-class _TimeoutClient extends http.BaseClient {
+///
+/// Also makes up for subscriptions that did not reach the server. The package
+/// takes them for sent, so changes would go unnoticed for as long as the
+/// connection lasts. Once that is ended the package connects again, sends all
+/// subscriptions, and [watch] loads what was missed.
+class _Client extends http.BaseClient {
   final http.Client _inner;
-  _TimeoutClient(this._inner);
+  final _LiveConnection _live;
+  _Client(this._inner, this._live);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (!request.url.path.endsWith('/api/realtime')) return _answer(request);
+    if (request.method == 'GET') return _live.follow(await _answer(request));
+
+    // Not right away, or a server that turns down every subscription would be
+    // asked without a break. By then there may be a new connection, which has
+    // to stay, so this remembers the one that is meant.
+    final end = _live.end;
+    void endSoon() => Timer(const Duration(seconds: 3), end);
+    try {
+      final response = await _answer(request);
+      if (response.statusCode >= 400) endSoon();
+      return response;
+    } catch (_) {
+      endSoon();
+      rethrow;
+    }
+  }
 
   // Only covers the wait for an answer to begin, so the connection for live
   // changes can stay open.
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+  Future<http.StreamedResponse> _answer(http.BaseRequest request) =>
       _inner.send(request).timeout(const Duration(seconds: 15));
 
   @override
   void close() => _inner.close();
+}
+
+/// The connection for live changes, which the package itself offers no way to
+/// end without losing the subscriptions.
+class _LiveConnection {
+  /// Ends the latest one, as if the server had done it.
+  void Function() end = () {};
+
+  /// Passes on what arrives with [response], until [end] is called.
+  http.StreamedResponse follow(http.StreamedResponse response) {
+    final body = StreamController<List<int>>();
+    final arriving = response.stream
+        .listen(body.add, onError: body.addError, onDone: body.close);
+    body.onCancel = arriving.cancel;
+    end = () {
+      arriving.cancel().ignore();
+      body.close();
+    };
+    return http.StreamedResponse(body.stream, response.statusCode,
+        request: response.request, headers: response.headers);
+  }
 }

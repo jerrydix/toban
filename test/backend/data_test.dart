@@ -153,12 +153,11 @@ void main() {
       await until(() => pb.realtime.clientId.isNotEmpty, 'the connection');
       await server.outage(() async {
         await until(() => pb.realtime.clientId.isEmpty, 'losing it');
+        // Done before the app can connect again, so no event tells it.
+        await server.unnoticed((admin) => admin
+            .collection('users')
+            .update(me.id, body: {'name': 'Renamed'}));
       });
-      // Done before the app has connected again, so no event tells it.
-      expect(pb.realtime.clientId, isEmpty);
-      await server.admin
-          .collection('users')
-          .update(me.id, body: {'name': 'Renamed'});
       await until(() => Session.current?.name == 'Renamed', 'the new name');
       // And afterwards it hears of changes again.
       await server.admin
