@@ -5,8 +5,6 @@ import 'package:chores/widgets/wg_list_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/l10n/app_localizations.dart';
 import '../data/wg_repository.dart';
-import '../native/controls.dart';
-import '../native/native_view.dart';
 import '../utils/busy.dart';
 import '../widgets/adaptive.dart';
 import 'package:week_of_year/date_week_extensions.dart';
@@ -236,17 +234,10 @@ class _WGSelectionState extends State<WGSelection> {
                   ),
                 ),
             },
-            floatingActionButton: hasNativeControls(context)
-                ? NativeButton.symbol(
-                    'plus',
-                    label: AppLocalizations.of(context)!.new_wg,
-                    prominent: true,
-                    onPressed: openNewWGDialog,
-                  )
-                : FloatingActionButton(
-                    onPressed: openNewWGDialog,
-                    child: const Icon(Icons.add),
-                  ),
+            floatingActionButton: FloatingActionButton(
+              onPressed: openNewWGDialog,
+              child: const Icon(Icons.add),
+            ),
           );
         },
       );

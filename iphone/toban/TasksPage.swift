@@ -1,0 +1,268 @@
+import SwiftUI
+import TobanKit
+
+/// This week: the user's own chores on one large card, and a small one for each
+/// flatmate below.
+struct TasksPage: View {
+    @Environment(Household.self) private var home
+    @Namespace private var cards
+
+    var body: some View {
+        GeometryReader { space in
+            ScrollView {
+                VStack(spacing: 12) {
+                    OwnCard()
+                    if !home.flatmates.isEmpty { FlatmateCards(cards: cards) }
+                }
+                .padding(.vertical, 8)
+                .frame(maxWidth: 600)
+                // Fills the screen, and grows beyond it if there is more to do.
+                .frame(maxWidth: .infinity, minHeight: space.size.height)
+            }
+            .refreshable { await home.reload() }
+        }
+        .navigationTitle("Tasks")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .navigationDestination(for: Person.self) { person in
+            FlatmatePage(person: person)
+                .navigationTransition(.zoom(sourceID: person.id, in: cards))
+        }
+    }
+}
+
+private struct OwnCard: View {
+    @Environment(Household.self) private var home
+    @State private var problem: Problem?
+
+    var body: some View {
+        let roles = home.roles().filter { !$0.chores.isEmpty }
+        VStack(alignment: .leading, spacing: 0) {
+            if roles.isEmpty {
+                nothing.frame(maxHeight: .infinity)
+            } else {
+                ForEach(roles, id: \.name) { role in
+                    Text(role.name)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.top, 14)
+                        .padding(.bottom, 4)
+                    ForEach(role.chores, id: \.name) { chore in
+                        Toggle(isOn: tick([(role, chore)])) {
+                            ItemLabel(name: chore.name, symbol: chore.symbol)
+                        }
+                    }
+                }
+                Spacer(minLength: 12)
+                Divider()
+                Toggle(isOn: tick(roles.flatMap { role in role.chores.map { (role, $0) } })) {
+                    ItemLabel(name: String(localized: "Finished all tasks"), symbol: "checklist.checked")
+                }
+                .padding(.vertical, 6)
+            }
+        }
+        .toggleStyle(TickStyle())
+        .padding(.horizontal, 18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .card()
+        .padding(.horizontal)
+        .alert($problem)
+    }
+
+    @ViewBuilder private var nothing: some View {
+        if !home.isActive {
+            ContentUnavailableView(
+                "You are not available to work.", systemImage: "moon.zzz",
+                description: Text("No chores are assigned to you."))
+        } else if home.roles.allSatisfy({ $0.chores.isEmpty }) {
+            ContentUnavailableView(
+                "No tasks yet", systemImage: "checklist", description: Text("Add roles & chores in Settings"))
+        } else {
+            ContentUnavailableView(
+                "No chores are assigned to you.", systemImage: "sofa",
+                description: Text("No chores this week. Time to relax!"))
+        }
+    }
+
+    /// On when all of `chores` are done, and changes all of them.
+    private func tick(_ chores: [(Role, Chore)]) -> Binding<Bool> {
+        Binding {
+            chores.allSatisfy { home.isDone($1, in: $0) }
+        } set: { done in
+            Task {
+                do { try await home.tick(chores, done: done) } catch { problem = .notSaved }
+            }
+        }
+    }
+}
+
+/// A circle to tick at the end of the row, like in Reminders. The whole row
+/// reacts to a tap.
+private struct TickStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(.snappy) { configuration.isOn.toggle() }
+        } label: {
+            HStack {
+                configuration.label
+                    .strikethrough(configuration.isOn)
+                    .opacity(configuration.isOn ? 0.6 : 1)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .padding(.vertical, 4)
+            .frame(minHeight: 48)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: configuration.isOn)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
+    }
+}
+
+// MARK: - Flatmates
+
+private struct FlatmateCards: View {
+    @Environment(Household.self) private var home
+    let cards: Namespace.ID
+
+    var body: some View {
+        // Up to three share the width. More of them go on to the side.
+        ScrollView(.horizontal) {
+            HStack(spacing: 12) {
+                ForEach(home.flatmates) { person in
+                    NavigationLink(value: person) { FlatmateCard(person: person) }
+                        .buttonStyle(CardButtonStyle())
+                        .matchedTransitionSource(id: person.id, in: cards) {
+                            $0.clipShape(.rect(cornerRadius: 26, style: .continuous))
+                        }
+                        .containerRelativeFrame(
+                            .horizontal, count: min(home.flatmates.count, 3), spacing: 12)
+                }
+            }
+        }
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .scrollClipDisabled()
+    }
+}
+
+private struct FlatmateCard: View {
+    @Environment(Household.self) private var home
+    let person: Person
+
+    var body: some View {
+        let ticks = home.roles(of: person).flatMap { role in role.chores.map { home.isDone($0, in: role) } }
+        let done = ticks.count { $0 }
+        VStack(spacing: 10) {
+            Text(person.name)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+            Ring(done: done, of: ticks.count)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .card()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(person.name)
+        .accessibilityValue(ticks.isEmpty ? Text("No chores this week. Time to relax!") : Text("\(done) of \(ticks.count) done"))
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// How far somebody is.
+private struct Ring: View {
+    let done: Int
+    let count: Int
+    @ScaledMetric private var size = 58
+
+    init(done: Int, of count: Int) {
+        self.done = done
+        self.count = count
+    }
+
+    var body: some View {
+        let isFinished = count > 0 && done == count
+        ZStack {
+            Circle().stroke(.primary.opacity(0.15), lineWidth: 6)
+            Circle()
+                .trim(from: 0, to: count == 0 ? 0 : Double(done) / Double(count))
+                .stroke(
+                    isFinished ? Color.finished : .accentColor, style: .init(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Group {
+                if count == 0 {
+                    Image(systemName: "sofa").foregroundStyle(.secondary)
+                } else {
+                    Text(verbatim: "\(done)/\(count)").monospacedDigit()
+                }
+            }
+            .font(.subheadline)
+            .minimumScaleFactor(0.6)
+            .lineLimit(1)
+            .padding(8)
+        }
+        .frame(width: size, height: size)
+        .animation(.smooth, value: done)
+    }
+}
+
+/// What a flatmate has to do this week. Only they can tick it.
+private struct FlatmatePage: View {
+    @Environment(Household.self) private var home
+    let person: Person
+
+    var body: some View {
+        let roles = home.roles(of: person)
+        List {
+            ForEach(roles, id: \.name) { role in
+                Section(role.name) {
+                    ForEach(role.chores, id: \.name) { chore in
+                        let isDone = home.isDone(chore, in: role)
+                        HStack {
+                            ItemLabel(name: chore.name, symbol: chore.symbol)
+                            Spacer()
+                            if isDone {
+                                Image(systemName: "checkmark")
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.finished)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(isDone ? .isSelected : [])
+                    }
+                    .listRowBackground(Color.row)
+                }
+            }
+        }
+        .tobanList()
+        .overlay {
+            if roles.allSatisfy({ $0.chores.isEmpty }) { nothing(hasRoles: !roles.isEmpty) }
+        }
+        .refreshable { await home.reload() }
+        .navigationTitle(person.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func nothing(hasRoles: Bool) -> some View {
+        if home.roles.allSatisfy({ $0.chores.isEmpty }) {
+            ContentUnavailableView(
+                "No tasks yet", systemImage: "checklist", description: Text("Add roles & chores in Settings"))
+        } else if hasRoles {
+            ContentUnavailableView(
+                "No chores for this role", systemImage: "checklist",
+                description: Text("Add roles & chores in Settings"))
+        } else {
+            ContentUnavailableView(
+                "\(person.name) has the week off", systemImage: "sofa",
+                description: Text("No chores this week. Time to relax!"))
+        }
+    }
+}

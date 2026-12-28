@@ -248,7 +248,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cw => 'KW';
 
   @override
-  String get n_title => 'Errinerung';
+  String get n_title => 'Erinnerung';
 
   @override
   String get n_text => 'Du hast noch Hausarbeiten zu erledigen.';

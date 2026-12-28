@@ -63,3 +63,6 @@ pocketbase/pb_data/
 # What the import reads from Firebase, and the key it needs for that
 pocketbase/import/data/
 *firebase-adminsdk*.json
+
+# Xcode: what is only for one user
+xcuserdata/

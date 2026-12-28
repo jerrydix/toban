@@ -1,0 +1,220 @@
+import Foundation
+import Testing
+
+@testable import TobanKit
+
+private let kitchen = Role(
+    name: "Kitchen", icon: 58206, chores: [Chore(name: "Dishes", icon: 59085), Chore(name: "Floor", icon: nil)])
+private let bath = Role(name: "Bath", icon: nil, chores: [Chore(name: "Sink", icon: nil)])
+
+@MainActor
+struct HouseholdTests {
+    /// The names of what is done.
+    private func done(_ household: Household) -> [String] {
+        household.roles.flatMap { role in role.chores.filter { household.isDone($0, in: role) }.map(\.name) }
+    }
+
+    @Test func createJoinAndLeave() async throws {
+        let server = try await TestServer.shared.value
+        let ann = try await server.person("Ann"), ben = try await server.person("Ben")
+        let name = unique("Flat")
+        let hers = try await ann.create([kitchen, bath], name: name)
+        #expect(hers.name == name)
+        #expect(hers.roles.map(\.name) == ["Kitchen", "Bath"])
+        #expect(hers.roles[0].icon == 58206)
+        #expect(hers.roles[0].chores.map(\.icon) == [59085, nil])
+        #expect(hers.roles().map(\.name) == ["Kitchen", "Bath"])
+        #expect(hers.flatmates.isEmpty)
+
+        let list = Apartments(session: ben)
+        await #expect(throws: Apartments.Refusal.nameTaken) { try await list.create(name: name, roles: []) }
+        let his = try await ben.join(ann)
+        await hers.reload()
+        #expect(his.people.map(\.name) == ["Ben", "Ann"])
+        #expect(hers.people.map(\.name) == ["Ann", "Ben"])
+        // Both phones have to agree on who does what.
+        #expect(his.rota(weeks: 53) == hers.rota(weeks: 53))
+        #expect(his.roles().map(\.name) == hers.roles(of: hers.flatmates[0]).map(\.name))
+        #expect(Set(his.roles().map(\.name) + hers.roles().map(\.name)) == ["Kitchen", "Bath"])
+
+        try await his.leave()
+        #expect(ben.account?.wgID == nil)
+        await hers.reload()
+        #expect(hers.people.map(\.name) == ["Ann"])
+    }
+
+    @Test func fullAndGone() async throws {
+        let server = try await TestServer.shared.value
+        let ann = try await server.person("Ann")
+        let hers = try await ann.create()
+        for name in ["B", "C", "D"] { _ = try await server.person(name).join(ann) }
+        let eve = try await server.person("Eve")
+        let list = Apartments(session: eve)
+        await list.reload()
+        let flat = try #require(list.all?.first { $0.name == hers.name })
+        #expect(flat.isFull)
+        await #expect(throws: Apartments.Refusal.full) { try await list.join(flat) }
+
+        let own = try await eve.create()
+        let ownFlat = Apartment(id: eve.account!.wgID!, name: own.name, count: 1, maxMembers: 4)
+        try await own.leave()
+        await #expect(throws: Apartments.Refusal.missing) { try await list.join(ownFlat) }
+    }
+
+    @Test func theListFollowsAlong() async throws {
+        let server = try await TestServer.shared.value
+        let list = Apartments(session: try await server.person("Ann"))
+        let following = Task { await list.follow() }
+        defer { following.cancel() }
+        try await until("the list") { list.all != nil }
+        let home = try await server.person("Ben").create()
+        try await until("the new one") { list.all?.contains { $0.name == home.name } ?? false }
+        try await home.leave()
+        try await until("it to go") { !(list.all?.contains { $0.name == home.name } ?? true) }
+    }
+
+    @Test func ticksOfBothComeTogether() async throws {
+        let server = try await TestServer.shared.value
+        let ann = try await server.person("Ann"), ben = try await server.person("Ben")
+        let hers = try await ann.create([kitchen, bath])
+        let his = try await ben.join(ann)
+        try await his.tick([(bath, bath.chores[0])], done: true)
+        // At once, not only when the server has answered.
+        let saving = Task { try await hers.tick([(kitchen, kitchen.chores[0])], done: true) }
+        await Task.yield()
+        #expect(done(hers) == ["Dishes"])
+        try await saving.value
+        #expect(done(hers) == ["Dishes", "Sink"])
+    }
+
+    @Test func tickingAndUntickingQuickly() async throws {
+        let server = try await TestServer.shared.value
+        let hers = try await server.person("Ann").create([kitchen])
+        let dishes = kitchen.chores[0]
+        let taps = (1...9).map { i in
+            Task { try await hers.tick([(kitchen, dishes)], done: i % 2 == 1) }
+        }
+        for tap in taps { try await tap.value }
+        #expect(done(hers) == ["Dishes"])
+        await hers.reload()
+        #expect(done(hers) == ["Dishes"])
+    }
+
+    @Test func aNewWeekStartsWithoutTicks() async throws {
+        let server = try await TestServer.shared.value
+        let ann = try await server.person("Ann")
+        let hers = try await ann.create([kitchen])
+        try await hers.tick(kitchen.chores.map { (kitchen, $0) }, done: true)
+        struct Plan: Decodable { let id: String, week: Int }
+        let admin = try await server.admin()
+        let filter = "wg = \"\(ann.account!.wgID!)\""
+        let plans: [Plan] = try await admin.records("wg_plans", filter: filter)
+        #expect(plans[0].week == Week().number)
+        try await admin.update("wg_plans", plans[0].id, ["week": Week().number % 52 + 1])
+        await hers.reload()
+        #expect(done(hers) == [])
+        let now: [Plan] = try await admin.records("wg_plans", filter: filter)
+        #expect(now[0].week == Week().number)
+    }
+
+    @Test func changingRoles() async throws {
+        let server = try await TestServer.shared.value
+        let ann = try await server.person("Ann"), ben = try await server.person("Ben")
+        let hers = try await ann.create([kitchen, bath])
+        let his = try await ben.join(ann)
+        try await hers.tick([(kitchen, kitchen.chores[0])], done: true)
+
+        // His phone does not know of hers, and neither undoes the other.
+        try await hers.changeRoles { roles in
+            let i = roles.firstIndex { $0.name == "Kitchen" }!
+            roles[i].name = "Cooking"
+            roles[i].chores[0].name = "Pots"
+            roles[i].chores[0].icon = 58342
+        }
+        #expect(done(hers) == ["Pots"])
+        try await his.changeRoles { $0.append(Role(name: "Garden", icon: 58488)) }
+        #expect(his.roles.map(\.name) == ["Cooking", "Bath", "Garden"])
+        #expect(his.roles[0].chores.map(\.name) == ["Pots", "Floor"])
+        #expect(his.roles[0].chores[0].icon == 58342)
+        #expect(done(his) == ["Pots"])
+
+        // Several at once.
+        async let first: Void = hers.changeRoles { $0.reverse() }
+        async let second: Void = hers.changeRoles { $0.removeAll { $0.name == "Bath" } }
+        _ = try await (first, second)
+        #expect(hers.roles.map(\.name) == ["Garden", "Cooking"])
+        await his.reload()
+        #expect(his.roles == hers.roles)
+
+        struct No: Error {}
+        await #expect(throws: No.self) { try await hers.changeRoles { _ in throw No() } }
+        #expect(his.roles == hers.roles)
+    }
+
+    @Test func algorithmAndTimeOff() async throws {
+        let server = try await TestServer.shared.value
+        let ann = try await server.person("Ann"), ben = try await server.person("Ben")
+        let hers = try await ann.create([kitchen, bath])
+        let his = try await ben.join(ann)
+        await hers.reload()
+        try await hers.use(.fixed)
+        #expect(hers.roles().map(\.name) == ["Kitchen"])
+        try await hers.setActive(false)
+        #expect(!hers.isActive)
+        #expect(hers.roles().isEmpty)
+        #expect(hers.people.map(\.name) == ["Ben"])
+        await his.reload()
+        #expect(his.algorithm == .fixed)
+        #expect(his.roles().map(\.name) == ["Kitchen", "Bath"])
+        #expect(his.flatmates.isEmpty)
+    }
+
+    @Test func leavingOnAnotherPhone() async throws {
+        let server = try await TestServer.shared.value
+        let ann = try await server.person("Ann")
+        let hers = try await ann.create()
+        try await server.admin().send("DELETE", "api/collections/wgs/records/\(ann.account!.wgID!)")
+        await hers.reload()
+        #expect(ann.account?.wgID == nil)
+    }
+
+    @Test func withoutAConnection() async throws {
+        let server = try await TestServer()
+        let vault = MemoryStorage(), copy = MemoryStorage()
+        let session = server.phone(vault: vault, copy: copy)
+        try await session.signUp(name: "Ann", email: "ann@example.com", password: password)
+        let home = try await session.create([kitchen])
+        try await home.tick([(kitchen, kitchen.chores[0])], done: true)
+        let list = Apartments(session: session)
+        let following = [Task { await list.follow() }, Task { await session.follow() }]
+        defer { following.forEach { $0.cancel() } }
+        try await until("the list") { list.all?.count == 1 }
+
+        try await server.outage {
+            // Back to what it was, as it is not saved.
+            await #expect(throws: URLError.self) { try await home.tick([(kitchen, kitchen.chores[1])], done: true) }
+            #expect(done(home) == ["Dishes"])
+            await #expect(throws: URLError.self) { try await home.changeRoles { $0 = [] } }
+            #expect(home.roles.map(\.name) == ["Kitchen"])
+            await #expect(throws: URLError.self) { try await home.use(.random) }
+            #expect(home.algorithm == .rotating)
+
+            // Opened anew, it shows what was there last.
+            let again = server.phone(vault: vault, copy: copy)
+            await again.renew()
+            let known = try await again.home()
+            #expect(done(known) == ["Dishes"])
+            #expect(known.people.map(\.name) == ["Ann"])
+            // But not to somebody it knows nothing about.
+            copy.write(nil)
+            let unknown = try await again.home()
+            guard case .failed(let error) = unknown.phase else { throw ApartmentMissing() }
+            #expect(isUnreachable(error))
+        }
+        // Finds its way back, and notices what comes after.
+        _ = try await server.person("Ben").create()
+        try await until("the second apartment") { list.all?.count == 2 }
+        await home.reload()
+        #expect(done(home) == ["Dishes"])
+    }
+}

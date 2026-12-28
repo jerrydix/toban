@@ -48,7 +48,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _resetPassword() async {
-    final errorColor = Theme.of(context).colorScheme.error;
+    final showError = messageTo(context);
     final loc = AppLocalizations.of(context)!;
     final email = await askForEmail(
       context,
@@ -61,7 +61,7 @@ class _LoginPageState extends State<LoginPage> {
       await Session.requestPasswordReset(email.trim());
     } catch (e) {
       debugPrint('Password reset failed: $e');
-      showAuthError(authErrorMessage(e, loc), errorColor);
+      showError(authErrorMessage(e, loc));
     }
   }
 

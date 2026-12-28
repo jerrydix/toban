@@ -7,8 +7,6 @@ import 'package:chores/member_manager.dart';
 
 import '../data/wg_repository.dart';
 import '../l10n/app_localizations.dart';
-import '../native/controls.dart';
-import '../native/native_view.dart';
 import '../utils/chore_icons.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/load_failed.dart';
@@ -234,7 +232,6 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
     final loc = AppLocalizations.of(context)!;
     if (_loading || _loadError != null) {
       return Scaffold(
-        // Keeps the back button: iOS has no other way out of this page.
         appBar: pageBar(context, title: Text(loc.role_task_settings)),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -296,25 +293,11 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
           );
         },
       ),
-      floatingActionButtonLocation: hasNativeControls(context)
-          ? FloatingActionButtonLocation.endFloat
-          : ExpandableFab.location,
+      floatingActionButtonLocation: ExpandableFab.location,
       // The button only appears once the roles are there. It spans the whole
       // page, so the usual zoom would make it fly across.
       floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
-      floatingActionButton: hasNativeControls(context)
-          ? NativeButton.menu(
-              'plus',
-              label: loc.add,
-              prominent: true,
-              options: [
-                (title: loc.add_role, symbol: 'person.badge.plus'),
-                (title: loc.add_chore, symbol: 'text.badge.plus'),
-              ],
-              onChosen: (index) =>
-                  index == 0 ? _openRoleDialog() : _openChoreDialog(),
-            )
-          : ExpandableFab(
+      floatingActionButton: ExpandableFab(
         distance: 70,
         type: ExpandableFabType.up,
         childrenAnimation: ExpandableFabAnimation.none,

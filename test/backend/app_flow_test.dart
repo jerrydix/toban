@@ -12,6 +12,7 @@ import 'package:chores/user_auth/wrapper.dart';
 import 'package:chores/views/role_task_settings.dart';
 import 'package:chores/views/settings.dart' show Settings;
 import 'package:chores/views/wg_selection.dart';
+import 'package:chores/widgets/adaptive.dart';
 import 'package:chores/widgets/dashboard_view.dart';
 import 'package:chores/widgets/load_failed.dart';
 import 'package:chores/widgets/navigation_bar.dart';
@@ -87,6 +88,25 @@ void main() {
     expectOnRoot(tester);
     // The name housemates will see, not the start of the email address.
     expect(Session.current!.name, 'Chosen Name');
+  });
+
+  testWidgets('a wrong password says so until it is right', (tester) async {
+    final ann = await server.other('Ann');
+    await pumpApp(tester);
+    await waitFor(tester, find.byType(LoginPage));
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), ann.email);
+    await tester.enterText(fields.at(1), 'not $password');
+    await tester.tap(find.widgetWithText(MainButton, loc.login_b));
+    final message = find.widgetWithText(SnackBar, loc.wrong_login);
+    await waitFor(tester, message);
+    expect(find.byType(LoginPage), findsOneWidget);
+
+    await tester.enterText(fields.at(1), password);
+    await tester.tap(find.widgetWithText(MainButton, loc.login_b));
+    await waitFor(tester, find.byType(WGSelection));
+    // Long before it would have gone away by itself.
+    expect(message, findsNothing);
   });
 
   testWidgets('sign out, then in again with the form', (tester) async {

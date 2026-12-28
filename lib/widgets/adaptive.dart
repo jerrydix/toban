@@ -1,19 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
-import '../native/controls.dart';
-import '../native/native_view.dart';
-import '../native/overlays.dart';
 
-// What the pages use for bars, buttons and questions: Apple's own controls on
-// iPhones, Flutter's everywhere else.
+// What the pages share for bars, buttons and questions.
 
 /// A button in a [pageBar].
 class BarButton extends StatelessWidget {
   const BarButton.icon({
     super.key,
     required IconData this.icon,
-    required String this.symbol,
     required this.label,
     required this.onPressed,
   }) : raised = false;
@@ -23,31 +18,19 @@ class BarButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.raised = false,
-  })  : icon = null,
-        symbol = null;
+  }) : icon = null;
 
   final IconData? icon;
 
-  /// The one of Apple's symbols that goes with [icon].
-  final String? symbol;
-
-  /// The text on it. With an [icon], VoiceOver reads it out on iPhones.
+  /// The text on it. With an [icon], what is read out instead.
   final String label;
   final VoidCallback onPressed;
 
-  /// Stands out more. On iPhones they are all glass.
+  /// Stands out more.
   final bool raised;
 
   @override
   Widget build(BuildContext context) {
-    final symbol = this.symbol;
-    if (hasNativeControls(context)) {
-      return Center(
-        child: symbol != null
-            ? NativeButton.symbol(symbol, label: label, onPressed: onPressed)
-            : NativeButton.text(label: label, onPressed: onPressed),
-      );
-    }
     if (icon != null) {
       return IconButton(onPressed: onPressed, icon: Icon(icon));
     }
@@ -65,44 +48,15 @@ AppBar pageBar(
   List<BarButton> actions = const [],
   ShapeBorder? shape,
 }) {
-  if (!hasNativeControls(context)) {
-    return AppBar(
-      shape: shape,
-      title: title,
-      actions: [
-        ...actions,
-        // Ends a word where the cards below end. Icons bring their own room.
-        if (actions.isNotEmpty && actions.last.icon == null)
-          SizedBox(width: actions.last.raised ? 10 : 4),
-      ],
-    );
-  }
-
-  const margin = 16.0;
-  final canGoBack = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
   return AppBar(
+    shape: shape,
     title: title,
-    // Given explicitly, it stays like that when the page is scrolled.
-    backgroundColor: Theme.of(context).colorScheme.surface,
-    scrolledUnderElevation: 0,
-    // The glass has a shadow.
-    clipBehavior: Clip.none,
-    automaticallyImplyLeading: false,
-    leadingWidth: margin + 44,
-    leading: canGoBack
-        ? Padding(
-            padding: const EdgeInsetsDirectional.only(start: margin),
-            child: BarButton.icon(
-              icon: Icons.arrow_back,
-              symbol: 'chevron.backward',
-              label: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: () => Navigator.maybePop(context),
-            ),
-          )
-        : null,
-    // With an extra child instead, the title would not be in the middle.
-    actions: actions,
-    actionsPadding: const EdgeInsetsDirectional.only(end: margin),
+    actions: [
+      ...actions,
+      // Ends a word where the cards below end. Icons bring their own room.
+      if (actions.isNotEmpty && actions.last.icon == null)
+        SizedBox(width: actions.last.raised ? 10 : 4),
+    ],
   );
 }
 
@@ -122,13 +76,6 @@ class MainButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (hasNativeControls(context)) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: NativeButton.text(
-            label: label, onPressed: onPressed, prominent: true, wide: true),
-      );
-    }
     final colors = Theme.of(context).colorScheme;
     return Material(
       color: colors.primary,
@@ -156,6 +103,15 @@ class MainButton extends StatelessWidget {
   }
 }
 
+/// Prepares a message for when something goes wrong. The page of [context] may
+/// be gone by then.
+void Function(String text) messageTo(BuildContext context) {
+  final messenger = ScaffoldMessenger.of(context);
+  return (text) => messenger
+    ..hideCurrentSnackBar() // one is enough when several things fail
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
 /// Asks whether to really do something.
 Future<bool> confirm(
   BuildContext context, {
@@ -164,17 +120,6 @@ Future<bool> confirm(
   String? action,
 }) async {
   final loc = AppLocalizations.of(context)!;
-  if (hasNativeControls(context)) {
-    final answer = await showNativeAlert(
-      context,
-      title: title,
-      message: message,
-      cancel: loc.cancel,
-      action: action ?? loc.confirm,
-      destructive: true,
-    );
-    return answer != null;
-  }
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -205,16 +150,6 @@ Future<String?> askForEmail(
   required String action,
 }) async {
   final loc = AppLocalizations.of(context)!;
-  if (hasNativeControls(context)) {
-    return showNativeAlert(
-      context,
-      title: title,
-      message: message,
-      cancel: loc.cancel,
-      action: action,
-      hint: loc.email,
-    );
-  }
   var email = '';
   return showDialog<String>(
     context: context,
@@ -254,8 +189,7 @@ Future<String?> askForEmail(
 /// One of several things to pick, with a [hint] on what it does.
 typedef Choice<T> = ({T value, String label, String? hint});
 
-/// Lets the user pick one of [choices] and passes it to [onChosen]. On iPhones
-/// they come up in a menu next to the widget of [context].
+/// Lets the user pick one of [choices] and passes it to [onChosen].
 Future<void> pickOne<T>(
   BuildContext context, {
   required String title,
@@ -263,19 +197,6 @@ Future<void> pickOne<T>(
   required T? chosen,
   required void Function(T value) onChosen,
 }) async {
-  if (hasNativeControls(context)) {
-    final index = choices.indexWhere((choice) => choice.value == chosen);
-    final opened = await showNativeMenu(
-      context,
-      options: [
-        for (final choice in choices) (title: choice.label, hint: choice.hint),
-      ],
-      chosen: index == -1 ? null : index,
-      onChosen: (index) => onChosen(choices[index].value),
-    );
-    if (opened || !context.mounted) return;
-  }
-
   final withHints = choices.any((choice) => choice.hint != null);
   final value = await showDialog<T>(
     context: context,

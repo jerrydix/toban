@@ -88,17 +88,15 @@ safe as the server.
 the list, then restore. Works on a new, empty server too: do steps 1 and 2 first.
 The administrator is the one from the backup afterwards.
 
-**Try the phone app** before it is released. On Android the test
-version is an app of its own, "toban test". On an iPhone it replaces the real
-one until that is installed again.
+**Try the phone app** before it is released. On Android the test version is an
+app of its own, "toban test":
 
 ```bash
 flutter build apk --profile --target-platform android-arm64
 ```
 
-```bash
-flutter run --release
-```
+On an iPhone it replaces the one that is installed, see
+[iphone/README.md](../iphone/README.md).
 
 ## Sign-in providers
 

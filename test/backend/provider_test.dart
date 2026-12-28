@@ -58,20 +58,7 @@ void main() {
     addTearDown(() => tester.pumpWidget(const SizedBox()));
   }
 
-  /// Every message shown, in order.
-  List<String> messages(WidgetTester tester) {
-    const channel = MethodChannel('PonnamKarthik/fluttertoast');
-    final shown = <String>[];
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'showToast') {
-        shown.add((call.arguments as Map)['msg'] as String);
-      }
-      return true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    return shown;
-  }
+  Finder message(String text) => find.widgetWithText(SnackBar, text);
 
   Future<void> press(WidgetTester tester, String name) async {
     await waitFor(tester, find.byTooltip(name));
@@ -119,7 +106,6 @@ void main() {
 
   testWidgets('coming back without signing in is not an error',
       (tester) async {
-    final shown = messages(tester);
     await pumpApp(tester);
     for (final (cancel, browser) in [
       ('at the provider', follow),
@@ -140,11 +126,10 @@ void main() {
       expect(find.byType(LoginPage), findsOneWidget, reason: cancel);
       expect(Session.current, isNull);
     }
-    expect(shown, isEmpty);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('says so when it does not work', (tester) async {
-    final shown = messages(tester);
     useBrowser(
         tester,
         (url) async => (await follow(url)).replace(queryParameters: {
@@ -153,9 +138,8 @@ void main() {
             }));
     await pumpApp(tester);
     await press(tester, 'House login');
-    await until(() => shown.isNotEmpty, 'the message');
     // Not the one about a wrong password: there was none.
-    expect(shown, [loc.something_wrong]);
+    await waitFor(tester, message(loc.something_wrong));
     expect(Session.current, isNull);
   });
 
@@ -194,24 +178,21 @@ void main() {
     });
 
     testWidgets('an answer nobody here asked for is refused', (tester) async {
-      final shown = messages(tester);
       final answer = await leave(tester);
       // The same link, opened on somebody else's device.
       await server.newDevice();
       Session.answer = answer;
       await pumpApp(tester);
-      await until(() => shown.isNotEmpty, 'the message');
-      expect(shown, [loc.something_wrong]);
+      await waitFor(tester, message(loc.something_wrong));
       expect(Session.current, isNull);
     });
 
     testWidgets('so is one to an older attempt', (tester) async {
-      final shown = messages(tester);
       final old = await leave(tester);
       await leave(tester);
       Session.answer = old;
       await pumpApp(tester);
-      await until(() => shown.isNotEmpty, 'the message');
+      await waitFor(tester, message(loc.something_wrong));
       expect(Session.current, isNull);
     });
   });

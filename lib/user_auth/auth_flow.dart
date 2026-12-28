@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:pocketbase/pocketbase.dart';
 
 import '../data/backend.dart';
 import '../data/browser.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/busy.dart';
+import '../widgets/adaptive.dart';
 
 /// The text to show for a failed sign-in or sign-up.
 String authErrorMessage(Object error, AppLocalizations loc) {
@@ -35,13 +35,6 @@ String authErrorMessage(Object error, AppLocalizations loc) {
   return error.statusCode == 400 ? loc.wrong_login : loc.something_wrong;
 }
 
-void showAuthError(String message, Color color) => Fluttertoast.showToast(
-      msg: message,
-      textColor: color,
-      gravity: ToastGravity.CENTER,
-      toastLength: Toast.LENGTH_LONG,
-    );
-
 /// Runs one sign-in or sign-up attempt behind a spinner.
 ///
 /// Everything needed from [context] is captured up front. A successful sign-in
@@ -52,8 +45,10 @@ Future<void> runAuthFlow(
   Future<void> Function() signIn,
 ) async {
   final navigator = Navigator.of(context);
-  final errorColor = Theme.of(context).colorScheme.error;
+  final showError = messageTo(context);
   final loc = AppLocalizations.of(context)!;
+  // What went wrong last time would otherwise stay after it worked.
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
   try {
     await runWithSpinner(context, signIn);
@@ -61,7 +56,7 @@ Future<void> runAuthFlow(
     return;
   } catch (e) {
     debugPrint('Sign-in failed: $e');
-    showAuthError(authErrorMessage(e, loc), errorColor);
+    showError(authErrorMessage(e, loc));
     return; // Stay on the page so the user can correct and retry.
   }
 

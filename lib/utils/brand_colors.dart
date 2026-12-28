@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 /// scheme below uses a darker one for buttons.
 const kBrandRed = Color(0xffe5484d);
 
-/// The colours of the web app, of iPhones and of older Android phones. From
-/// Android 12 on, the app takes on the colours of the phone instead.
+/// The colours of the web app and of older Android phones. From Android 12 on,
+/// the app takes on the colours of the phone instead.
 ///
 /// The red of the logo and the cream of the app icon. The web pages next to the
-/// app (web/legal.css) and its loading screen (web/index.html) use the same
-/// ones, so change them together.
+/// app (web/legal.css), its loading screen (web/index.html) and the iPhone app
+/// (iphone/toban/Assets.xcassets) use the same ones, so change them together.
 ColorScheme brandScheme(Brightness brightness) {
   final base = ColorScheme.fromSeed(seedColor: kBrandRed, brightness: brightness);
   return switch (brightness) {

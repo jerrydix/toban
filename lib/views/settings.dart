@@ -4,7 +4,6 @@ import 'package:chores/utils/notification_list.dart';
 import 'package:chores/data/userprefs.dart';
 import 'package:chores/utils/chore_assigner.dart';
 import 'package:chores/views/role_task_settings.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:settings_ui/settings_ui.dart';
@@ -14,8 +13,6 @@ import '../main.dart';
 import '../data/wg_repository.dart';
 import '../utils/app_version.dart';
 import '../utils/busy.dart';
-import '../native/controls.dart';
-import '../native/native_view.dart';
 import '../widgets/adaptive.dart';
 
 class Settings extends StatefulWidget {
@@ -44,30 +41,6 @@ const _languages = [
   (value: 'zh', label: '中文（简体）', hint: null),
   (value: 'el', label: 'Ελληνικά', hint: null),
 ];
-
-/// The title of a row, with what is currently chosen at the end of it, or below
-/// it when both do not fit next to each other.
-class _TitleWithChoice extends StatelessWidget {
-  const _TitleWithChoice({required this.title, required this.choice});
-
-  final Widget title;
-  final Widget choice;
-
-  @override
-  Widget build(BuildContext context) => OverflowBar(
-        alignment: MainAxisAlignment.spaceBetween,
-        spacing: 12,
-        overflowSpacing: 2,
-        children: [
-          title,
-          DefaultTextStyle.merge(
-            style: TextStyle(
-                color: SettingsTheme.of(context).themeData.trailingTextColor),
-            child: choice,
-          ),
-        ],
-      );
-}
 
 class _SettingsState extends State<Settings> {
   Future<void> _setActive(bool value) async {
@@ -244,32 +217,10 @@ class _SettingsState extends State<Settings> {
           },
         );
 
-    if (!hasNativeControls(context)) {
-      return SettingsTile.navigation(
-        leading: Icon(icon),
-        title: Text(title),
-        value: choice,
-        onPressed: pick,
-      );
-    }
-    // Given these separately, the package would cut the choice off at half of
-    // the row, and put the arrow right behind it instead of at the end.
-    return SettingsTile(
+    return SettingsTile.navigation(
       leading: Icon(icon),
-      title: Row(
-        children: [
-          Expanded(child: _TitleWithChoice(title: Text(title), choice: choice)),
-          Padding(
-            // Where the package has the arrows of the other rows.
-            padding: const EdgeInsetsDirectional.only(start: 6, end: 2),
-            child: Icon(
-              CupertinoIcons.chevron_up_chevron_down,
-              size: MediaQuery.textScalerOf(context).scale(18),
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
+      title: Text(title),
+      value: choice,
       onPressed: pick,
     );
   }
@@ -281,31 +232,11 @@ class _SettingsState extends State<Settings> {
     required bool value,
     required Future<void> Function(bool value) onChanged,
   }) {
-    if (!hasNativeControls(context)) {
-      return SettingsTile.switchTile(
-        leading: Icon(icon),
-        title: Text(title),
-        initialValue: value,
-        onToggle: onChanged,
-      );
-    }
-    // The package would draw the switch of older iOS versions. In here the
-    // other one can go up to the edges of the row, the text keeps its distance.
-    final distance = MediaQuery.textScalerOf(context).scale(12.5);
-    return SettingsTile(
+    return SettingsTile.switchTile(
       leading: Icon(icon),
-      titlePadding: const EdgeInsetsDirectional.only(end: 4),
-      title: Row(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: distance),
-              child: Text(title),
-            ),
-          ),
-          NativeSwitch(value: value, onChanged: onChanged, label: title),
-        ],
-      ),
+      title: Text(title),
+      initialValue: value,
+      onToggle: onChanged,
     );
   }
 
@@ -333,8 +264,6 @@ class _SettingsState extends State<Settings> {
     final settingsTheme = SettingsThemeData(
       settingsListBackground: colors.surface,
       settingsSectionBackground: colors.surfaceContainer,
-      // Android takes these from the colour scheme anyway, iPhones would get
-      // the greys of iOS.
       settingsTileTextColor: colors.onSurface,
       leadingIconsColor: colors.onSurfaceVariant,
       trailingTextColor: colors.onSurfaceVariant,

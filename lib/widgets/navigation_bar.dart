@@ -1,8 +1,6 @@
 import 'package:chores/views/overview.dart';
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
-import '../native/controls.dart';
-import '../native/native_view.dart';
 import '../utils/breakpoints.dart';
 import '../views/dashboard.dart';
 import '../views/settings.dart';
@@ -14,25 +12,19 @@ const double kNavBarHeight = 80;
 /// Vertical space the app bar and bottom navigation bar take off the viewport.
 double navBarChromeHeight() => kToolbarHeight + kNavBarHeight;
 
-/// Exposes the measured height of [NavBar]'s body, how much of it the glass bar
-/// covers, and the window size class to its descendants.
+/// Exposes the measured height of [NavBar]'s body, and the window size
+/// class to its descendants.
 ///
 /// This used to be a top-level mutable `bodyHeight` assigned during build,
 /// which meant any widget reading it got whatever the last build happened to
 /// write - and nothing at all before the first build.
 class NavBarMetrics extends InheritedWidget {
-  /// Without [coveredHeight].
   final double bodyHeight;
-
-  /// What lies below the bar of an iPhone, at the bottom. Pages go on there but
-  /// have to scroll far enough for everything to come out from under it.
-  final double coveredHeight;
   final WindowSize windowSize;
 
   const NavBarMetrics({
     super.key,
     required this.bodyHeight,
-    this.coveredHeight = 0,
     required this.windowSize,
     required super.child,
   });
@@ -52,9 +44,6 @@ class NavBarMetrics extends InheritedWidget {
         navBarChromeHeight();
   }
 
-  static double coveredHeightOf(BuildContext context) =>
-      maybeOf(context)?.coveredHeight ?? 0;
-
   /// The window size class of the surrounding [NavBar], or of the window.
   static WindowSize sizeOf(BuildContext context) =>
       maybeOf(context)?.windowSize ?? windowSizeOf(context);
@@ -62,7 +51,6 @@ class NavBarMetrics extends InheritedWidget {
   @override
   bool updateShouldNotify(NavBarMetrics oldWidget) =>
       oldWidget.bodyHeight != bodyHeight ||
-      oldWidget.coveredHeight != coveredHeight ||
       oldWidget.windowSize != windowSize;
 }
 
@@ -97,7 +85,7 @@ class _NavBarState extends State<NavBar> {
     height: kNavBarHeight,
   );
 
-  List<({IconData icon, IconData selectedIcon, String symbol, String label})>
+  List<({IconData icon, IconData selectedIcon, String label})>
   _destinations(
     BuildContext context,
   ) {
@@ -106,26 +94,21 @@ class _NavBarState extends State<NavBar> {
       (
         icon: Icons.dashboard_outlined,
         selectedIcon: Icons.dashboard,
-        symbol: 'checklist',
         label: loc.dashboard,
       ),
       (
         icon: Icons.calendar_month_outlined,
         selectedIcon: Icons.calendar_month,
-        symbol: 'calendar',
         label: loc.overview,
       ),
     ];
   }
 
   /// The page stack, wrapped so descendants can read the real body size.
-  Widget _body(WindowSize windowSize, {bool underBar = false}) => LayoutBuilder(
+  Widget _body(WindowSize windowSize) => LayoutBuilder(
     builder: (BuildContext context, BoxConstraints constraints) {
-      // The Scaffold counts a bar that lies above the body as padding.
-      final covered = underBar ? MediaQuery.paddingOf(context).bottom : 0.0;
       return NavBarMetrics(
-        bodyHeight: constraints.maxHeight - covered,
-        coveredHeight: covered,
+        bodyHeight: constraints.maxHeight,
         windowSize: windowSize,
         child: IndexedStack(index: _currentIndex, children: pages),
       );
@@ -148,7 +131,6 @@ class _NavBarState extends State<NavBar> {
       actions: [
         BarButton.icon(
           icon: Icons.settings,
-          symbol: 'gearshape',
           label: AppLocalizations.of(context)!.settings,
           onPressed: openSettings,
         ),
@@ -182,21 +164,6 @@ class _NavBarState extends State<NavBar> {
             const VerticalDivider(width: 1, thickness: 1),
             Expanded(child: _body(windowSize)),
           ],
-        ),
-      );
-    }
-
-    if (hasNativeControls(context)) {
-      return Scaffold(
-        extendBody: true,
-        appBar: appBar,
-        body: _body(windowSize, underBar: true),
-        bottomNavigationBar: NativeTabBar(
-          tabs: [
-            for (final d in destinations) (title: d.label, symbol: d.symbol),
-          ],
-          chosen: _currentIndex,
-          onChosen: _onDestinationSelected,
         ),
       );
     }
