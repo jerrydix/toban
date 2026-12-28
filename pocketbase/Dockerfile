@@ -1,6 +1,6 @@
 # Backend and web app in one image. .github/workflows/server.yml builds and
 # tests it. By hand, from the top folder of this repo:
-#   flutter build web --wasm
+#   tool/build_web.sh
 #   docker build -f pocketbase/Dockerfile -t ghcr.io/jerrydix/chores:local .
 
 FROM alpine:3.25 AS download

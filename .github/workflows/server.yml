@@ -57,7 +57,7 @@ jobs:
           flutter test
 
       - name: 🌐 Build Web App
-        run: flutter build web --wasm
+        run: tool/build_web.sh
 
       - name: 🐳 Build Image
         run: docker build -f pocketbase/Dockerfile -t "$IMAGE:$TAG" .

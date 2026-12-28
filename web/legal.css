@@ -1,4 +1,4 @@
-/* For privacy.html and terms.html. */
+/* For about.html, privacy.html and terms.html. */
 :root { --text: #1d2326; --soft: #5b666b; --back: #fff; --line: #dfe4e6; --link: #c2343a; }
 @media (prefers-color-scheme: dark) {
   :root { --text: #e6eaec; --soft: #a3aeb3; --back: #101415; --line: #2c3437; --link: #ff8a8d; }
@@ -9,6 +9,7 @@ header img { width: 3.5rem; height: 3.5rem; }
 header strong { font-size: 1.5rem; }
 nav { margin-left: auto; }
 a { color: var(--link); }
+.button { display: inline-block; margin: .5rem 0; padding: .6rem 1.25rem; border-radius: 2rem; background: #c2343a; color: #fff; text-decoration: none; }
 h1 { font-size: 1.6rem; line-height: 1.25; margin: 2.5rem 0 .25rem; }
 h2 { font-size: 1.1rem; margin: 2rem 0 .25rem; }
 p, ul { margin: .5rem 0; }
