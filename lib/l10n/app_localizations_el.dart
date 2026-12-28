@@ -470,4 +470,119 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get linked_elsewhere =>
       'Αυτός ο λογαριασμός είναι ήδη συνδεδεμένος με άλλον λογαριασμό toban.';
+
+  @override
+  String get passkeys => 'Passkeys';
+
+  @override
+  String get passkey => 'Passkey';
+
+  @override
+  String get passkey_add => 'Προσθήκη passkey';
+
+  @override
+  String get passkey_desc =>
+      'Σύνδεση με το πρόσωπο, το δάχτυλο ή τον κωδικό της συσκευής σου.';
+
+  @override
+  String passkey_added(String date) {
+    return 'Προστέθηκε στις $date';
+  }
+
+  @override
+  String get passkey_remove_t => 'Αφαίρεση αυτού του passkey;';
+
+  @override
+  String get passkey_remove_text =>
+      'Δεν θα μπορείς πια να συνδεθείς με αυτό. Διάγραψέ το και από τη συσκευή σου.';
+
+  @override
+  String get passkey_unknown =>
+      'Αυτό το passkey δεν ανήκει σε κανέναν λογαριασμό toban.';
+
+  @override
+  String get passkey_exists =>
+      'Αυτή η συσκευή έχει ήδη passkey για τον λογαριασμό σου.';
+
+  @override
+  String get passkey_unsupported => 'Αυτή η συσκευή δεν υποστηρίζει passkeys.';
+
+  @override
+  String get passkey_sign_up =>
+      'Συμπλήρωσε πρώτα το όνομα χρήστη και το email σου. Δεν χρειάζεσαι κωδικό πρόσβασης.';
+
+  @override
+  String get codes => 'Κωδικοί δύο παραγόντων';
+
+  @override
+  String get codes_desc =>
+      'Κατά τη σύνδεση να ζητείται και κωδικός από εφαρμογή ελέγχου ταυτότητας.';
+
+  @override
+  String get codes_on => 'Ενεργοί';
+
+  @override
+  String get codes_set_up => 'Ρύθμιση';
+
+  @override
+  String get codes_off => 'Απενεργοποίηση';
+
+  @override
+  String get codes_off_t => 'Απενεργοποίηση κωδικών δύο παραγόντων;';
+
+  @override
+  String get codes_scan =>
+      'Σάρωσέ το με την εφαρμογή ελέγχου ταυτότητας ή αντίγραψε το κλειδί σε αυτήν. Μετά γράψε τον κωδικό που δείχνει.';
+
+  @override
+  String get codes_open => 'Άνοιγμα εφαρμογής';
+
+  @override
+  String get codes_no_app =>
+      'Δεν υπάρχει εφαρμογή ελέγχου ταυτότητας σε αυτή τη συσκευή.';
+
+  @override
+  String get codes_copy => 'Αντιγραφή κλειδιού';
+
+  @override
+  String get copy => 'Αντιγραφή';
+
+  @override
+  String get copied => 'Αντιγράφηκε';
+
+  @override
+  String get done => 'Τέλος';
+
+  @override
+  String get code => 'Κωδικός';
+
+  @override
+  String get code_t => 'Γράψε τον κωδικό σου';
+
+  @override
+  String get code_text => 'Τον δείχνει η εφαρμογή ελέγχου ταυτότητας.';
+
+  @override
+  String get code_recovery => 'Χρήση κωδικού ανάκτησης';
+
+  @override
+  String get code_recovery_text =>
+      'Γράψε έναν από τους κωδικούς ανάκτησης που έχεις αποθηκεύσει.';
+
+  @override
+  String get recovery_codes => 'Κωδικοί ανάκτησης';
+
+  @override
+  String get recovery_codes_text =>
+      'Αν χάσεις την εφαρμογή ελέγχου ταυτότητας, μπορείς να συνδεθείς με έναν από αυτούς. Ο καθένας ισχύει μία φορά. Αποθήκευσέ τους τώρα, δεν θα εμφανιστούν ξανά.';
+
+  @override
+  String get code_wrong => 'Αυτός ο κωδικός δεν είναι σωστός.';
+
+  @override
+  String get code_wait =>
+      'Πάρα πολλοί λάθος κωδικοί. Περίμενε λίγο και προσπάθησε ξανά.';
+
+  @override
+  String get code_too_late => 'Πέρασε πολλή ώρα. Συνδέσου ξανά.';
 }

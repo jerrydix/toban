@@ -36,6 +36,12 @@ jobs:
         with:
           node-version: "24"
 
+      - name: 📚 Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: pocketbase/server/go.mod
+          cache-dependency-path: pocketbase/server/go.sum
+
       - name: 📚 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -43,10 +49,10 @@ jobs:
           flutter-version: "3.41.9"
           cache: true
 
-      - name: 📚 Get Packages and PocketBase
+      - name: 📚 Get Packages and Build PocketBase
         run: |
           flutter pub get
-          pocketbase/fetch.sh
+          pocketbase/build.sh
 
       - name: 🧪 Test Backend
         run: node --test pocketbase/tests/*.test.mjs

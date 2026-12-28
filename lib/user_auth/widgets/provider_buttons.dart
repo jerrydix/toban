@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../data/browser.dart';
 import '../../data/session.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth_flow.dart';
@@ -9,12 +10,14 @@ import 'auth_button.dart';
 
 /// The ways to sign in without a password, for the login and sign-up pages.
 ///
-/// The server decides which ones there are, so switching one on there is
-/// enough. Takes up no room without any, or while the server is away.
+/// The server decides which providers there are, so switching one on there is
+/// enough. Only passkeys are always there, unless the browser is too old.
 class ProviderButtons extends StatefulWidget {
   final Future<List<Provider>> Function() load;
+  final VoidCallback onPasskey;
 
-  const ProviderButtons({super.key, this.load = Session.providers});
+  const ProviderButtons(
+      {super.key, this.load = Session.providers, required this.onPasskey});
 
   @override
   State<ProviderButtons> createState() => _ProviderButtonsState();
@@ -51,37 +54,53 @@ class _ProviderButtonsState extends State<ProviderButtons> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedSize(
-        duration: const Duration(milliseconds: 200),
-        alignment: Alignment.topCenter,
-        child: _providers.isEmpty
-            ? const SizedBox(width: double.infinity)
-            : Column(children: [
-                const _Or(),
-                const SizedBox(height: 20),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: _providers.length > 2 ? 12 : 25,
-                  runSpacing: 12,
-                  children: [
-                    for (final (:id, :name) in _providers)
-                      AuthButton(
-                        name: name,
-                        icon: ProviderIcon(id,
-                            size: 40,
-                            color: Theme.of(context).colorScheme.onSecondary),
-                        // Four full-size buttons don't fit next to each other
-                        // on a phone.
-                        padding: _providers.length > 3 ? 14 : 20,
-                        onTap: () =>
-                            runAuthFlow(context, () => Session.signInWith(id)),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-              ]),
-      );
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSecondary;
+    final count = _providers.length + (hasPasskeys ? 1 : 0);
+    // More than three full-size buttons don't fit next to each other on a phone.
+    final (size, padding) = switch (count) {
+      <= 3 => (40.0, 20.0),
+      4 => (40.0, 14.0),
+      _ => (32.0, 11.0),
+    };
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      alignment: Alignment.topCenter,
+      child: count == 0
+          ? const SizedBox(width: double.infinity)
+          : Column(children: [
+              const _Or(),
+              const SizedBox(height: 20),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: count > 4 ? 10 : (count > 2 ? 12 : 25),
+                runSpacing: 12,
+                children: [
+                  // First, as the others move in once the server has answered.
+                  if (hasPasskeys)
+                    AuthButton(
+                      name: AppLocalizations.of(context)!.passkey,
+                      icon: Icon(passkeyIcon, size: size, color: color),
+                      padding: padding,
+                      onTap: widget.onPasskey,
+                    ),
+                  for (final (:id, :name) in _providers)
+                    AuthButton(
+                      name: name,
+                      icon: ProviderIcon(id, size: size, color: color),
+                      padding: padding,
+                      onTap: () =>
+                          runAuthFlow(context, () => Session.signInWith(id)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+            ]),
+    );
+  }
 }
+
+const passkeyIcon = Icons.fingerprint;
 
 /// The logo of the provider with this [id].
 class ProviderIcon extends StatelessWidget {

@@ -97,7 +97,7 @@ class _SignUpPageState extends State<SignUpPage> {
                 ),
                 MainButton(label: loc.signup_b, onPressed: _signUp),
                 const SizedBox(height: 20,),
-                const ProviderButtons(),
+                ProviderButtons(onPasskey: _signUpWithPasskey),
                 Row(mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(loc.haveAccount),
@@ -120,6 +120,18 @@ class _SignUpPageState extends State<SignUpPage> {
         ),
       ),
     ),);
+  }
+
+  Future<void> _signUpWithPasskey() async {
+    final [name, email] = [
+      _usernameController.text.trim(),
+      _emailController.text.trim(),
+    ];
+    if (email.isEmpty) {
+      return messageTo(context)(AppLocalizations.of(context)!.passkey_sign_up);
+    }
+    await runAuthFlow(
+        context, () => Session.signUpWithPasskey(name: name, email: email));
   }
 
   Future<void> _signUp() => runAuthFlow(

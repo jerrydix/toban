@@ -12,6 +12,7 @@ class FormContainer extends StatefulWidget {
   final ValueChanged<String>? onFieldSubmitted;
   final TextInputType? inputType;
   final Iterable<String>? autofillHints;
+  final bool autofocus;
 
   const FormContainer(
       {super.key,
@@ -25,7 +26,8 @@ class FormContainer extends StatefulWidget {
       this.validator,
       this.onFieldSubmitted,
       this.inputType,
-      this.autofillHints});
+      this.autofillHints,
+      this.autofocus = false});
 
   @override
   State<FormContainer> createState() => _FormContainerState();
@@ -42,6 +44,7 @@ class _FormContainerState extends State<FormContainer> {
       child: TextFormField(
         controller: widget.controller,
         keyboardType: widget.inputType,
+        autofocus: widget.autofocus,
         autofillHints: widget.autofillHints,
         key: widget.fieldKey,
         obscureText: widget.isPasswordField == true ? _obscureText : false,

@@ -121,19 +121,23 @@ public struct ServerError: Error {
     /// What is wrong with which field, if the server says so.
     let fields: [String: String]
 
+    /// Set if this was only the first half of signing in, see `CodeNeeded`.
+    let mfaID: String?
+
     /// Whether this came from PocketBase, not from something in front of it.
     let isGenuine: Bool
 
     init(status: Int, path: String, data: Data) {
         struct Problem: Decodable { let code: String? }
         struct Body: Decodable {
-            let status: Int?, result: String?, data: [String: Problem]?
-            enum CodingKeys: CodingKey { case status, result, data }
+            let status: Int?, result: String?, data: [String: Problem]?, mfaId: String?
+            enum CodingKeys: CodingKey { case status, result, data, mfaId }
             init(from decoder: any Decoder) throws {
                 let body = try decoder.container(keyedBy: CodingKeys.self)
                 status = try? body.decode(Int.self, forKey: .status)
                 result = try? body.decode(String.self, forKey: .result)
                 data = try? body.decode([String: Problem].self, forKey: .data)
+                mfaId = try? body.decode(String.self, forKey: .mfaId)
             }
         }
         let body = try? JSONDecoder().decode(Body.self, from: data)
@@ -141,7 +145,8 @@ public struct ServerError: Error {
         self.path = path
         result = body?.result
         fields = (body?.data ?? [:]).mapValues { $0.code ?? "" }
-        isGenuine = body?.status != nil || body?.result != nil
+        mfaID = body?.mfaId
+        isGenuine = body?.status != nil || body?.result != nil || mfaID != nil
     }
 }
 

@@ -56,6 +56,9 @@ void main() {
   }
 
   Future<void> pumpProfile(WidgetTester tester) async {
+    // High enough for the links, which are at the end of the page.
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -294,6 +297,7 @@ void main() {
       for (final b in tester.widgetList<AuthButton>(find.byType(AuthButton)))
         b.name
     ], [
+      loc.passkey,
       'Google',
       'GitHub',
       'House login'

@@ -93,6 +93,10 @@ onRecordUpdateRequest((e) => {
 
 onRecordConfirmPasswordResetRequest((e) => {
   e.record.set("hasPassword", true);
+  if (!e.record.verified()) {
+    const { lockOutStrangers } = require(`${__hooks}/accounts.js`);
+    e.app.runInTransaction((tx) => lockOutStrangers(tx, e.record));
+  }
   e.next();
 }, "users");
 
@@ -114,6 +118,8 @@ onRecordAuthWithOAuth2Request((e) => {
     recordRef: record.id, provider: e.providerName, providerId: e.oAuth2User.id,
   })) > 0;
   if (!isLinked || record.email() === e.oAuth2User.email) {
+    const { lockOutStrangers } = require(`${__hooks}/accounts.js`);
+    e.app.runInTransaction((tx) => lockOutStrangers(tx, record));
     record.set("hasPassword", false);
     return e.next();
   }

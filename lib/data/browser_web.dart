@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart';
 
@@ -24,6 +26,22 @@ Future<Uri> visitProvider(Uri url) {
       AddEventListenerOptions(once: true));
   window.location.assign(url.toString());
   return left.future;
+}
+
+/// Whether to offer passkeys at all.
+bool get hasPasskeys => globalContext.has('PublicKeyCredential');
+
+extension type _Passkeys(JSObject _) implements JSObject {
+  external JSPromise<JSString> askForPasskey(JSString question);
+}
+
+/// Has the browser create or use a passkey, see web/passkey.js on [server].
+Future<Map<String, dynamic>> askForPasskey(
+    Uri server, Map<String, dynamic> question) async {
+  final script = server.replace(path: '/passkey.js').toString();
+  final module = _Passkeys(await importModule(script.toJS).toDart);
+  final answer = await module.askForPasskey(jsonEncode(question).toJS).toDart;
+  return jsonDecode(answer.toDart) as Map<String, dynamic>;
 }
 
 /// The address this page was opened with, if that was by somebody coming back

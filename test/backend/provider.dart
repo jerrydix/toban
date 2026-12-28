@@ -34,7 +34,8 @@ class TestProvider {
     final url = 'http://127.0.0.1:${_server.port}';
     return server.admin.collections.update('users', body: {
       'oauth2': {
-        'enabled': names.isNotEmpty,
+        // Codes as a second step need something besides the password.
+        'enabled': true,
         'providers': [
           for (final name in names)
             {

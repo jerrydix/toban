@@ -3,20 +3,21 @@
 #   tool/build_web.sh
 #   docker build -f pocketbase/Dockerfile -t ghcr.io/jerrydix/chores:local .
 
-FROM alpine:3.25 AS download
-RUN apk add --no-cache bash curl perl-utils unzip
-COPY pocketbase/fetch.sh /pocketbase/
-RUN /pocketbase/fetch.sh && mkdir /data
+FROM golang:1.27-alpine AS build
+RUN apk add --no-cache bash
+COPY pocketbase/build.sh /pocketbase/
+COPY pocketbase/server /pocketbase/server
+RUN /pocketbase/build.sh && mkdir /data
 
 FROM alpine:3.25
 LABEL org.opencontainers.image.source=https://github.com/jerrydix/toban
-COPY --from=download /pocketbase/bin/pocketbase /usr/local/bin/
+COPY --from=build /pocketbase/bin/pocketbase /usr/local/bin/
 COPY pocketbase/pb_migrations /app/pb_migrations
 COPY pocketbase/pb_hooks /app/pb_hooks
 COPY build/web /app/web
 ENV WEB_DIR=/app/web
 # Belongs to the user below, and so does a new volume mounted over it.
-COPY --from=download --chown=1000:1000 /data /data
+COPY --from=build --chown=1000:1000 /data /data
 VOLUME /data
 USER 1000:1000
 EXPOSE 8090

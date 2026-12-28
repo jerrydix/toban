@@ -154,6 +154,7 @@ struct SheetButtons: ToolbarContent {
     @Environment(\.dismiss) private var dismiss
     let isSaving: Bool
     let canSave: Bool
+    var action: LocalizedStringKey = "Save"
     let save: () -> Void
 
     var body: some ToolbarContent {
@@ -164,7 +165,7 @@ struct SheetButtons: ToolbarContent {
             if isSaving {
                 ProgressView()
             } else {
-                Button("Save", action: save).disabled(!canSave)
+                Button(action, action: save).disabled(!canSave)
             }
         }
     }

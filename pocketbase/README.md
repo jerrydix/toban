@@ -8,15 +8,17 @@ Why and how we get there: [docs/pocketbase-migration.md](../docs/pocketbase-migr
 | `pb_migrations/` | The database and who may read and write what |
 | `pb_hooks/chores.pb.js` | The addresses the app calls |
 | `pb_hooks/wg.js` | What they do: create, join, leave, tick, save roles, new week |
+| `pb_hooks/signin.pb.js` | Passkeys, codes from an authenticator app, new passwords |
+| `server/` | The program itself, in Go: PocketBase, and the libraries that check passkeys ([go-webauthn](https://github.com/go-webauthn/webauthn)) and codes ([otp](https://github.com/pquerna/otp)) |
 | `pb_hooks/server.pb.js` | What only matters on a real server: limits, mail, backups, the web app's files |
 | `import/`, `pb_hooks/firebase*` | Moving over from Firebase, once: [import/README.md](import/README.md) |
 | `Dockerfile`, `compose.yaml` | Backend and web app in one image, and how to run it |
 | `tests/` | Run against a real PocketBase, with a fresh database per file. `provider.mjs` is a small stand-in for Google |
 
-Needs Node 22 or newer, nothing to install.
+Needs Node 22 or newer and Go (`brew install go`).
 
 ```bash
-pocketbase/fetch.sh                        # once: downloads and checks PocketBase
+pocketbase/build.sh                        # once, and after changes in server/
 node --test pocketbase/tests/*.test.mjs    # about 5 seconds
 pocketbase/bin/pocketbase serve            # http://127.0.0.1:8090, dashboard at /_/
 ```
@@ -97,6 +99,25 @@ flutter build apk --profile --target-platform android-arm64
 
 On an iPhone it replaces the one that is installed, see
 [iphone/README.md](../iphone/README.md).
+
+## Passkeys and codes
+
+Both are set up by the users themselves, on the profile page.
+
+**Passkeys** belong to the host in the application URL (`APP_URL`). When that
+changes, nobody can use theirs any more, and whoever has nothing else is locked
+out. Forgetting a password helps them: the link in the mail sets a new one.
+
+The phone apps use passkeys on a page of the website, `web/passkey.html`. Apple
+only lets apps from its paid program use them directly.
+
+**Codes** are asked for after a password and after a provider, but not after a
+passkey, which is two steps in one already. Whoever has lost the authenticator app
+and the recovery codes needs you: make sure that it is really them, then delete
+their record in the collection `codes` in the dashboard.
+
+PocketBase only allows a second step with a second way to sign in. Leave OAuth2
+switched on for `users`, even without any providers.
 
 ## Sign-in providers
 

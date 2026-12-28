@@ -53,7 +53,7 @@ Widget wholeApp([AppRouter? router]) => MaterialApp.router(
     );
 
 /// A real PocketBase with this project's rules and functions, for one test
-/// file. Run pocketbase/fetch.sh once to get it.
+/// file. Run pocketbase/build.sh once to get it.
 class TestServer {
   final Directory _dir;
   late int _port;
@@ -75,7 +75,7 @@ class TestServer {
   static Future<TestServer> start({Map<String, dynamic>? firebase}) async {
     // Widget tests answer every request with an error unless told otherwise.
     HttpOverrides.global = null;
-    if (!File(_binary).existsSync()) fail('Run pocketbase/fetch.sh first');
+    if (!File(_binary).existsSync()) fail('Run pocketbase/build.sh first');
 
     final server =
         TestServer._(Directory.systemTemp.createTempSync('chores-app-'));

@@ -469,4 +469,118 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get linked_elsewhere =>
       'This account is already linked to another toban account.';
+
+  @override
+  String get passkeys => 'Passkeys';
+
+  @override
+  String get passkey => 'Passkey';
+
+  @override
+  String get passkey_add => 'Add a passkey';
+
+  @override
+  String get passkey_desc =>
+      'Sign in with your face, your finger or your device\'s code.';
+
+  @override
+  String passkey_added(String date) {
+    return 'Added on $date';
+  }
+
+  @override
+  String get passkey_remove_t => 'Remove this passkey?';
+
+  @override
+  String get passkey_remove_text =>
+      'You can then no longer sign in with it. Delete it on your device as well.';
+
+  @override
+  String get passkey_unknown =>
+      'This passkey does not belong to any toban account.';
+
+  @override
+  String get passkey_exists =>
+      'This device already has a passkey for your account.';
+
+  @override
+  String get passkey_unsupported => 'This device does not support passkeys.';
+
+  @override
+  String get passkey_sign_up =>
+      'Fill in your username and email address first. You don\'t need a password.';
+
+  @override
+  String get codes => 'Two-factor codes';
+
+  @override
+  String get codes_desc =>
+      'When you sign in, also ask for a code from an authenticator app.';
+
+  @override
+  String get codes_on => 'Turned on';
+
+  @override
+  String get codes_set_up => 'Set up';
+
+  @override
+  String get codes_off => 'Turn off';
+
+  @override
+  String get codes_off_t => 'Turn off two-factor codes?';
+
+  @override
+  String get codes_scan =>
+      'Scan this with your authenticator app, or copy the key into it. Then enter the code it shows.';
+
+  @override
+  String get codes_open => 'Open app';
+
+  @override
+  String get codes_no_app => 'There is no authenticator app on this device.';
+
+  @override
+  String get codes_copy => 'Copy key';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get copied => 'Copied';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get code => 'Code';
+
+  @override
+  String get code_t => 'Enter your code';
+
+  @override
+  String get code_text => 'Your authenticator app shows it.';
+
+  @override
+  String get code_recovery => 'Use a recovery code';
+
+  @override
+  String get code_recovery_text =>
+      'Enter one of the recovery codes that you saved.';
+
+  @override
+  String get recovery_codes => 'Recovery codes';
+
+  @override
+  String get recovery_codes_text =>
+      'If you lose your authenticator app, you can sign in with one of these instead. Each works once. Save them now, they will not be shown again.';
+
+  @override
+  String get code_wrong => 'This code is not right.';
+
+  @override
+  String get code_wait =>
+      'Too many wrong codes. Please wait a while and try again.';
+
+  @override
+  String get code_too_late => 'That took too long. Please sign in again.';
 }

@@ -464,4 +464,120 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get linked_elsewhere =>
       'Этот аккаунт уже привязан к другому аккаунту toban.';
+
+  @override
+  String get passkeys => 'Ключи доступа';
+
+  @override
+  String get passkey => 'Ключ доступа';
+
+  @override
+  String get passkey_add => 'Добавить ключ доступа';
+
+  @override
+  String get passkey_desc =>
+      'Вход по лицу, отпечатку пальца или коду устройства.';
+
+  @override
+  String passkey_added(String date) {
+    return 'Добавлен $date';
+  }
+
+  @override
+  String get passkey_remove_t => 'Удалить этот ключ доступа?';
+
+  @override
+  String get passkey_remove_text =>
+      'Войти с ним больше не получится. Удалите его и на своём устройстве.';
+
+  @override
+  String get passkey_unknown =>
+      'Этот ключ доступа не относится ни к одному аккаунту toban.';
+
+  @override
+  String get passkey_exists =>
+      'На этом устройстве уже есть ключ доступа к вашему аккаунту.';
+
+  @override
+  String get passkey_unsupported =>
+      'Это устройство не поддерживает ключи доступа.';
+
+  @override
+  String get passkey_sign_up =>
+      'Сначала введите имя пользователя и адрес эл. почты. Пароль не нужен.';
+
+  @override
+  String get codes => 'Коды двухфакторной защиты';
+
+  @override
+  String get codes_desc =>
+      'При входе запрашивать ещё и код из приложения-аутентификатора.';
+
+  @override
+  String get codes_on => 'Включены';
+
+  @override
+  String get codes_set_up => 'Настроить';
+
+  @override
+  String get codes_off => 'Отключить';
+
+  @override
+  String get codes_off_t => 'Отключить коды двухфакторной защиты?';
+
+  @override
+  String get codes_scan =>
+      'Отсканируйте это приложением-аутентификатором или скопируйте в него ключ. Затем введите код, который оно покажет.';
+
+  @override
+  String get codes_open => 'Открыть приложение';
+
+  @override
+  String get codes_no_app =>
+      'На этом устройстве нет приложения-аутентификатора.';
+
+  @override
+  String get codes_copy => 'Скопировать ключ';
+
+  @override
+  String get copy => 'Копировать';
+
+  @override
+  String get copied => 'Скопировано';
+
+  @override
+  String get done => 'Готово';
+
+  @override
+  String get code => 'Код';
+
+  @override
+  String get code_t => 'Введите код';
+
+  @override
+  String get code_text => 'Его показывает приложение-аутентификатор.';
+
+  @override
+  String get code_recovery => 'Использовать код восстановления';
+
+  @override
+  String get code_recovery_text =>
+      'Введите один из сохранённых кодов восстановления.';
+
+  @override
+  String get recovery_codes => 'Коды восстановления';
+
+  @override
+  String get recovery_codes_text =>
+      'Если вы потеряете приложение-аутентификатор, войдите с одним из этих кодов. Каждый действует один раз. Сохраните их сейчас: больше они не появятся.';
+
+  @override
+  String get code_wrong => 'Неверный код.';
+
+  @override
+  String get code_wait =>
+      'Слишком много неверных кодов. Подождите немного и попробуйте ещё раз.';
+
+  @override
+  String get code_too_late => 'Прошло слишком много времени. Войдите ещё раз.';
 }

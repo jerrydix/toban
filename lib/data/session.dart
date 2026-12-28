@@ -17,12 +17,27 @@ typedef Account = ({
   /// Whether there is a password to change. Whoever came through Google or the
   /// like has none.
   bool hasPassword,
+
+  /// Whether signing in takes a code from an authenticator app as well.
+  bool hasCodes,
   String? wgId,
 });
 
 /// Somebody else who can vouch for a user, like Google. [id] is what the
 /// server calls it, [name] is for people.
 typedef Provider = ({String id, String name});
+
+/// Something on a device that signs the user in once they have unlocked it.
+/// [name] says where it is kept, and is empty if that is unknown.
+typedef Passkey = ({String id, String name, DateTime created});
+
+/// The password was right, or a provider has vouched for the user, but the
+/// server wants to see a code as well: [Session.enterCode].
+class CodeNeeded implements Exception {
+  const CodeNeeded(this._id);
+
+  final String _id;
+}
 
 /// Who is signed in on this device, and which WG they live in.
 ///
@@ -44,6 +59,7 @@ class Session {
       name: record.get<String>('name'),
       email: record.get<String>('email'),
       hasPassword: record.get<bool>('hasPassword'),
+      hasCodes: record.get<bool>('hasCodes'),
       wgId: wg.isEmpty ? null : wg,
     );
   }
@@ -53,10 +69,33 @@ class Session {
 
   static Future<void> signIn(
           {required String email, required String password}) =>
-      // Anonymous: after a new password the server turns down anything that
-      // comes with the old token, even this.
-      _users.authWithPassword(email, password,
-          headers: const {'Authorization': ''});
+      _firstStep(() => _users.authWithPassword(email, password));
+
+  static Future<void> _firstStep(Future<void> Function() signIn) async {
+    try {
+      await signIn();
+    } on ClientException catch (e) {
+      final id = e.response['mfaId'];
+      if (e.statusCode == 401 && id is String) throw CodeNeeded(id);
+      rethrow;
+    }
+  }
+
+  /// Finishes a sign-in with a code from the authenticator app, or a recovery
+  /// code.
+  static Future<void> enterCode(CodeNeeded first, String code) =>
+      _enter('codes/sign-in', {'mfaId': first._id, 'code': code});
+
+  static Future<Map<String, dynamic>> _call(String function,
+          [Map<String, dynamic> body = const {}]) =>
+      pb.send<Map<String, dynamic>>('/api/toban/$function',
+          method: 'POST', body: body);
+
+  /// Calls a function in pocketbase/pb_hooks that answers with a session.
+  static Future<void> _enter(String function, Map<String, dynamic> body) async {
+    final answer = RecordAuth.fromJson(await _call(function, body));
+    pb.authStore.save(answer.token, answer.record);
+  }
 
   /// Creates an account and signs in with it. The server fills in a missing
   /// [name] from the email address.
@@ -154,9 +193,50 @@ class Session {
     if (answer['error'] == 'access_denied') throw const SignInCancelled();
     final code = answer['code'];
     if (code == null) throw StateError('The provider said ${answer['error']}');
-    await _users.authWithOAuth2Code(attempt['provider'] as String, code,
-        attempt['verifier'] as String, _returnUrl);
+    await _firstStep(() => _users.authWithOAuth2Code(
+        attempt['provider'] as String,
+        code,
+        attempt['verifier'] as String,
+        _returnUrl));
   }
+
+  /// Signs in with a passkey, which also says whose it is. Throws
+  /// [SignInCancelled] if the user changes their mind, like the next two.
+  static Future<void> signInWithPasskey() async =>
+      _enter('passkeys/sign-in', await _passkey('use', 'sign-in'));
+
+  /// Creates an account that has a passkey instead of a password.
+  static Future<void> signUpWithPasskey(
+          {required String name, required String email}) async =>
+      _enter('passkeys/sign-up',
+          await _passkey('create', 'sign-up', {'name': name, 'email': email}));
+
+  static Future<void> addPasskey() async =>
+      _call('passkeys/add', await _passkey('create', 'add'));
+
+  static Future<Map<String, dynamic>> _passkey(String action, String goal,
+      [Map<String, dynamic> body = const {}]) async {
+    final options = await _call('passkeys/ask-to-$goal', body);
+    final answer = await askForPasskey(pb.buildURL('/'), {action: options});
+    final error = answer['error'];
+    if (error == 'cancelled') throw const SignInCancelled();
+    if (error != null) throw PasskeyRefused('$error');
+    return answer;
+  }
+
+  /// Those of the user, the oldest first.
+  static Future<List<Passkey>> passkeys() async => [
+        for (final record
+            in await pb.collection('passkeys').getFullList(sort: 'created'))
+          (
+            id: record.id,
+            name: record.get<String>('name'),
+            created: DateTime.parse(record.get<String>('created')).toLocal(),
+          ),
+      ];
+
+  static Future<void> removePasskey(Passkey passkey) =>
+      pb.collection('passkeys').delete(passkey.id);
 
   static Future<void> requestPasswordReset(String email) =>
       _users.requestPasswordReset(email);
@@ -177,30 +257,41 @@ class Session {
   /// Signs out all other devices, as they only know the old password.
   static Future<void> changePassword(
       {required String from, required String to}) async {
-    final account = current!;
     _changingPassword = true;
     try {
-      await _users.update(account.id, body: {
-        'oldPassword': from,
-        'password': to,
-        'passwordConfirm': to,
-      });
-      // The server has signed out this device as well.
-      try {
-        await signIn(email: account.email, password: to);
-      } catch (e) {
-        debugPrint('Signing in again failed: $e');
-        signOut();
-      }
+      await _enter('password', {'oldPassword': from, 'password': to});
     } finally {
       _changingPassword = false;
     }
     reconnect();
   }
 
-  static Future<List<RecordModel>> _links() => pb
-      .collection('_externalAuths')
-      .getFullList(
+  /// Gets a new secret for an authenticator app: as text, and as an address that
+  /// opens the app or goes into a QR code. Nothing changes before
+  /// [confirmCodes].
+  static Future<({String secret, Uri address})> startCodes() async {
+    final answer = await _call('codes/start');
+    return (
+      secret: answer['secret'] as String,
+      address: Uri.parse(answer['uri'] as String),
+    );
+  }
+
+  /// Has the server ask for codes from now on, as [code] shows that the app is
+  /// set up. Returns the recovery codes, which cannot be seen again.
+  static Future<List<String>> confirmCodes(String code) async {
+    final answer = await _call('codes/confirm', {'code': code});
+    _note({'hasCodes': true});
+    return [for (final each in answer['recovery'] as List) each as String];
+  }
+
+  static Future<void> stopCodes(String code) async {
+    await _call('codes/stop', {'code': code});
+    _note({'hasCodes': false});
+  }
+
+  static Future<List<RecordModel>> _links() =>
+      pb.collection('_externalAuths').getFullList(
           filter: pb.filter('recordRef = {:user}', {'user': current!.id}));
 
   /// The ids of the providers the user can sign in with.
@@ -336,10 +427,12 @@ class Session {
 
   /// Notes a move the server has just confirmed, without waiting for it to
   /// come back as a live change.
-  static void movedTo(String? wgId) {
+  static void movedTo(String? wgId) => _note({'wg': wgId ?? ''});
+
+  static void _note(Map<String, dynamic> changes) {
     final record = pb.authStore.record;
     if (record == null) return;
-    _keep(RecordModel.fromJson({...record.toJson(), 'wg': wgId ?? ''}));
+    _keep(RecordModel.fromJson({...record.toJson(), ...changes}));
   }
 
   static void _keep(RecordModel record) {

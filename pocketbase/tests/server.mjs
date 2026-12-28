@@ -1,5 +1,5 @@
 // Starts a fresh PocketBase with this project's collections and functions, for
-// one test file. Needs nothing installed: run pocketbase/fetch.sh once.
+// one test file. Needs nothing installed: run pocketbase/build.sh once.
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -68,7 +68,7 @@ async function serve(args, options) {
  * left in place afterwards.
  */
 export async function startServer({ env = {}, dir: existing } = {}) {
-  if (!existsSync(binary)) throw new Error('Run pocketbase/fetch.sh first');
+  if (!existsSync(binary)) throw new Error('Run pocketbase/build.sh first');
   const dir = existing ?? mkdtempSync(join(tmpdir(), 'chores-pb-'));
   const options = { env: { ...process.env, ...env } };
   const args = optionsFor(dir);

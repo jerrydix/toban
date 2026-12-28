@@ -133,7 +133,9 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(
                     height: 20,
                   ),
-                  const ProviderButtons(),
+                  ProviderButtons(
+                      onPasskey: () =>
+                          runAuthFlow(context, Session.signInWithPasskey)),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

@@ -458,4 +458,109 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get linked_elsewhere => '该账号已关联到另一个 toban 账号。';
+
+  @override
+  String get passkeys => '通行密钥';
+
+  @override
+  String get passkey => '通行密钥';
+
+  @override
+  String get passkey_add => '添加通行密钥';
+
+  @override
+  String get passkey_desc => '使用面容、指纹或设备密码登录。';
+
+  @override
+  String passkey_added(String date) {
+    return '添加于 $date';
+  }
+
+  @override
+  String get passkey_remove_t => '移除此通行密钥？';
+
+  @override
+  String get passkey_remove_text => '之后您将无法再使用它登录。请同时在您的设备上将其删除。';
+
+  @override
+  String get passkey_unknown => '此通行密钥不属于任何 toban 账户。';
+
+  @override
+  String get passkey_exists => '此设备上已有您账户的通行密钥。';
+
+  @override
+  String get passkey_unsupported => '此设备不支持通行密钥。';
+
+  @override
+  String get passkey_sign_up => '请先填写用户名和电子邮件地址。无需密码。';
+
+  @override
+  String get codes => '双重验证码';
+
+  @override
+  String get codes_desc => '登录时还需输入身份验证器应用中的验证码。';
+
+  @override
+  String get codes_on => '已开启';
+
+  @override
+  String get codes_set_up => '设置';
+
+  @override
+  String get codes_off => '关闭';
+
+  @override
+  String get codes_off_t => '关闭双重验证码？';
+
+  @override
+  String get codes_scan => '用身份验证器应用扫描此码，或将密钥复制到其中，然后输入其显示的验证码。';
+
+  @override
+  String get codes_open => '打开应用';
+
+  @override
+  String get codes_no_app => '此设备上没有身份验证器应用。';
+
+  @override
+  String get codes_copy => '复制密钥';
+
+  @override
+  String get copy => '复制';
+
+  @override
+  String get copied => '已复制';
+
+  @override
+  String get done => '完成';
+
+  @override
+  String get code => '验证码';
+
+  @override
+  String get code_t => '输入验证码';
+
+  @override
+  String get code_text => '请查看您的身份验证器应用。';
+
+  @override
+  String get code_recovery => '使用恢复代码';
+
+  @override
+  String get code_recovery_text => '请输入您保存的一个恢复代码。';
+
+  @override
+  String get recovery_codes => '恢复代码';
+
+  @override
+  String get recovery_codes_text =>
+      '如果您丢失了身份验证器应用，可以用其中一个代码登录。每个代码只能使用一次。请立即保存，它们不会再次显示。';
+
+  @override
+  String get code_wrong => '验证码不正确。';
+
+  @override
+  String get code_wait => '错误次数过多，请稍后再试。';
+
+  @override
+  String get code_too_late => '已超时，请重新登录。';
 }

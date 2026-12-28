@@ -472,4 +472,119 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get linked_elsewhere =>
       'Dieses Konto ist schon mit einem anderen toban-Konto verknüpft.';
+
+  @override
+  String get passkeys => 'Passkeys';
+
+  @override
+  String get passkey => 'Passkey';
+
+  @override
+  String get passkey_add => 'Passkey hinzufügen';
+
+  @override
+  String get passkey_desc =>
+      'Melde dich mit deinem Gesicht, deinem Finger oder dem Code deines Geräts an.';
+
+  @override
+  String passkey_added(String date) {
+    return 'Hinzugefügt am $date';
+  }
+
+  @override
+  String get passkey_remove_t => 'Diesen Passkey entfernen?';
+
+  @override
+  String get passkey_remove_text =>
+      'Du kannst dich dann nicht mehr damit anmelden. Lösche ihn auch auf deinem Gerät.';
+
+  @override
+  String get passkey_unknown => 'Dieser Passkey gehört zu keinem toban-Konto.';
+
+  @override
+  String get passkey_exists =>
+      'Auf diesem Gerät gibt es schon einen Passkey für dein Konto.';
+
+  @override
+  String get passkey_unsupported => 'Dieses Gerät unterstützt keine Passkeys.';
+
+  @override
+  String get passkey_sign_up =>
+      'Gib zuerst deinen Benutzernamen und deine E-Mail-Adresse ein. Ein Passwort brauchst du nicht.';
+
+  @override
+  String get codes => 'Zwei-Faktor-Codes';
+
+  @override
+  String get codes_desc =>
+      'Beim Anmelden zusätzlich nach einem Code aus einer Authenticator-App fragen.';
+
+  @override
+  String get codes_on => 'Eingeschaltet';
+
+  @override
+  String get codes_set_up => 'Einrichten';
+
+  @override
+  String get codes_off => 'Ausschalten';
+
+  @override
+  String get codes_off_t => 'Zwei-Faktor-Codes ausschalten?';
+
+  @override
+  String get codes_scan =>
+      'Scanne das mit deiner Authenticator-App oder kopiere den Schlüssel hinein. Gib dann den Code ein, den sie anzeigt.';
+
+  @override
+  String get codes_open => 'App öffnen';
+
+  @override
+  String get codes_no_app =>
+      'Auf diesem Gerät gibt es keine Authenticator-App.';
+
+  @override
+  String get codes_copy => 'Schlüssel kopieren';
+
+  @override
+  String get copy => 'Kopieren';
+
+  @override
+  String get copied => 'Kopiert';
+
+  @override
+  String get done => 'Fertig';
+
+  @override
+  String get code => 'Code';
+
+  @override
+  String get code_t => 'Gib deinen Code ein';
+
+  @override
+  String get code_text => 'Deine Authenticator-App zeigt ihn an.';
+
+  @override
+  String get code_recovery => 'Wiederherstellungscode verwenden';
+
+  @override
+  String get code_recovery_text =>
+      'Gib einen der Wiederherstellungscodes ein, die du gespeichert hast.';
+
+  @override
+  String get recovery_codes => 'Wiederherstellungscodes';
+
+  @override
+  String get recovery_codes_text =>
+      'Falls du deine Authenticator-App verlierst, kannst du dich stattdessen mit einem dieser Codes anmelden. Jeder funktioniert einmal. Speichere sie jetzt, sie werden nicht noch einmal angezeigt.';
+
+  @override
+  String get code_wrong => 'Dieser Code stimmt nicht.';
+
+  @override
+  String get code_wait =>
+      'Zu viele falsche Codes. Bitte warte eine Weile und versuche es noch einmal.';
+
+  @override
+  String get code_too_late =>
+      'Das hat zu lange gedauert. Bitte melde dich noch einmal an.';
 }

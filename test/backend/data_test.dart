@@ -17,7 +17,7 @@ import 'server.dart';
 
 // The app's data code against a real server:
 //
-//   pocketbase/fetch.sh          (once)
+//   pocketbase/build.sh          (once)
 //   flutter test test/backend
 
 const roles = [

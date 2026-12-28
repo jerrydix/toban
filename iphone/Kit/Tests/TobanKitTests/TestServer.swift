@@ -16,7 +16,7 @@ func until(_ what: Comment, _ check: () -> Bool) async throws {
 }
 
 /// A real PocketBase with this project's rules and functions. Run
-/// pocketbase/fetch.sh once to get it.
+/// pocketbase/build.sh once to get it.
 @MainActor
 final class TestServer {
     private(set) var url = URL(string: "http://127.0.0.1")!
@@ -31,6 +31,10 @@ final class TestServer {
     init() async throws {
         try run(["superuser", "upsert", "admin@example.com", password]).waitUntilExit()
         try await start(port: .random(in: 20_000..<60_000))
+        // Passkeys belong to the address in the server's settings. That needs a
+        // name, so `TestDevice` takes the one address for the other.
+        try await admin().send(
+            "PATCH", "api/settings", body: ["meta": ["appURL": "http://localhost:\(url.port!)"]])
     }
 
     private func run(_ arguments: [String]) throws -> Process {
@@ -61,7 +65,7 @@ final class TestServer {
             if (try? await Server(url: url).send("GET", "api/health")) != nil { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        Issue.record("PocketBase did not start. Is pocketbase/fetch.sh done?")
+        Issue.record("PocketBase did not start. Is pocketbase/build.sh done?")
     }
 
     /// Runs `body` while the server cannot be reached.

@@ -17,6 +17,8 @@ struct SignInPage: View {
     var body: some View {
         NavigationStack {
             SignInForm(title: "Login to toban", attempt: attempt, providers: providers) {
+                try await session.signInWithPasskey(visit: $0)
+            } fields: {
                 TextField("Email", text: $email)
                     .asEmail()
                     .focused($field, equals: .email)
@@ -92,6 +94,8 @@ private struct SignUpPage: View {
 
     var body: some View {
         SignInForm(title: "Sign up to toban", attempt: attempt, providers: providers) {
+            try await session.signUpWithPasskey(name: name.trimmed, email: email.trimmed, visit: $0)
+        } fields: {
             TextField("Username", text: $name)
                 .textContentType(.nickname)
                 .focused($field, equals: .name)
@@ -113,7 +117,11 @@ private struct SignUpPage: View {
                 .onSubmit(signUp)
                 .asLine()
         } below: {
-            EmptyView()
+            Text("With a passkey you don't need a password.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
         } button: {
             Button(action: signUp) { Text("Sign up") }
         } footer: {
@@ -166,6 +174,9 @@ private final class Attempt {
     private(set) var isRunning = false
     private(set) var problem: SignInProblem?
 
+    /// Set when the server wants to see a code as well.
+    var first: CodeNeeded?
+
     func run(_ work: @escaping () async throws -> Void) {
         guard !isRunning else { return }
         isRunning = true
@@ -174,6 +185,8 @@ private final class Attempt {
             do {
                 try await work()
             } catch where isCancelled(error) {
+            } catch let error as CodeNeeded {
+                first = error
             } catch {
                 withAnimation { problem = SignInProblem(error) }
             }
@@ -187,9 +200,12 @@ func isCancelled(_ error: any Error) -> Bool {
     error is CancellationError || (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
 }
 
+/// Shows a page and returns the address it sends the user back to.
+private typealias Visit = @MainActor (URL) async throws -> URL
+
 extension WebAuthenticationSession {
-    /// Shows the page of a provider and returns the address it sends the user
-    /// back to.
+    /// Shows the page of a provider, or the one for passkeys, and returns the
+    /// address it sends the user back to.
     func visit(_ page: URL) async throws -> URL {
         try await authenticate(
             using: page, callback: .customScheme(Session.returnScheme), additionalHeaderFields: [:])
@@ -206,9 +222,19 @@ extension SignInProblem {
         case .emailInvalid: "Please enter a valid email address."
         case .passwordShort: "The password needs at least 8 characters."
         case .linkedElsewhere: "This account is already linked to another toban account."
+        case .unknownPasskey: "This passkey does not belong to any toban account."
+        case .hasPasskey: "This device already has a passkey for your account."
+        case .noPasskeys: "This device does not support passkeys."
+        case .wrongCode: "This code is not right."
+        case .tooManyCodes: "Too many wrong codes. Please wait a while and try again."
+        case .tooLate: "That took too long. Please sign in again."
         case .somethingWrong: "Something went wrong"
         }
     }
+}
+
+extension Image {
+    static let passkey = Image(systemName: "person.badge.key.fill")
 }
 
 extension Provider {
@@ -224,9 +250,11 @@ extension Provider {
 
 /// What signing in and signing up look like.
 private struct SignInForm<Fields: View, Below: View, Action: View, Footer: View>: View {
+    @Environment(Session.self) private var session
     let title: LocalizedStringKey
-    let attempt: Attempt
+    @Bindable var attempt: Attempt
     let providers: [Provider]
+    let usePasskey: (@escaping Visit) async throws -> Void
     @ViewBuilder let fields: Fields
     @ViewBuilder let below: Below
     @ViewBuilder let button: Action
@@ -258,7 +286,7 @@ private struct SignInForm<Fields: View, Below: View, Action: View, Footer: View>
                 }
                 button
                     .buttonStyle(WideButtonStyle(isProminent: true, isBusy: attempt.isRunning))
-                if !providers.isEmpty { ProviderButtons(providers: providers, attempt: attempt) }
+                ProviderButtons(providers: providers, attempt: attempt, usePasskey: usePasskey)
                 HStack(spacing: 5) { footer }
                     .font(.subheadline)
                     .padding(.top, 8)
@@ -272,6 +300,11 @@ private struct SignInForm<Fields: View, Below: View, Action: View, Footer: View>
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .background(.page)
+        .sheet(isPresented: Binding { attempt.first != nil } set: { if !$0 { attempt.first = nil } }) {
+            CodePage(title: "Enter Your Code", action: "Login") { [first = attempt.first] code in
+                if let first { try await session.enter(code: code, after: first) }
+            }
+        }
     }
 }
 
@@ -297,6 +330,7 @@ private struct ProviderButtons: View {
     @Environment(\.webAuthenticationSession) private var browser
     let providers: [Provider]
     let attempt: Attempt
+    let usePasskey: (@escaping Visit) async throws -> Void
 
     var body: some View {
         HStack {
@@ -308,6 +342,15 @@ private struct ProviderButtons: View {
             VStack { Divider() }
         }
         .padding(.vertical, 4)
+        Button {
+            attempt.run { try await usePasskey { try await browser.visit($0) } }
+        } label: {
+            HStack(spacing: 10) {
+                Image.passkey.resizable().scaledToFit().frame(width: 22, height: 22)
+                Text("Passkey")
+            }
+        }
+        .buttonStyle(WideButtonStyle())
         ForEach(providers) { provider in
             Button {
                 attempt.run {

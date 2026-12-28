@@ -22,7 +22,7 @@ With a free Apple account the app runs for 7 days, then install it again.
 The tests start a PocketBase of their own, so download that once first:
 
 ```bash
-pocketbase/fetch.sh
+pocketbase/build.sh
 ```
 
 ```bash

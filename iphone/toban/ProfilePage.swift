@@ -17,6 +17,13 @@ struct ProfilePage: View {
     /// The provider that is being linked or unlinked.
     @State private var busy: Provider?
     @State private var unlinking: Provider?
+    /// Nil until the server has answered.
+    @State private var passkeys: [Passkey]?
+    @State private var isChangingPasskeys = false
+    @State private var removing: Passkey?
+    @State private var setup: CodeSetup?
+    @State private var isStartingCodes = false
+    @State private var isStoppingCodes = false
     @State private var problem: Problem?
 
     var body: some View {
@@ -24,6 +31,8 @@ struct ProfilePage: View {
             Section { picture.listRowBackground(Color.clear) }
             Group {
                 account
+                codes
+                if let passkeys { list(passkeys) }
                 if !providers.isEmpty { links }
             }
             .listRowBackground(Color.row)
@@ -37,6 +46,21 @@ struct ProfilePage: View {
         // Handed over directly, like the settings themselves.
         .sheet(isPresented: $isRenaming) { NamePage(session: session) }
         .sheet(isPresented: $isChangingPassword) { PasswordPage(session: session) }
+        .sheet(isPresented: Binding { setup != nil } set: { if !$0 { setup = nil } }) {
+            if let setup { CodeSetupPage(session: session, setup: setup) }
+        }
+        .sheet(isPresented: $isStoppingCodes) {
+            CodePage(title: "Turn Off Codes?", action: "Turn Off") { try await session.stopCodes($0) }
+        }
+        .alert(
+            "Remove this passkey?",
+            isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing
+        ) { passkey in
+            Button("Remove", role: .destructive) { changePasskeys { try await session.remove(passkey) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("You can then no longer sign in with it. Delete it in your Passwords app as well.")
+        }
         .alert(
             "Unlink \(unlinking?.name ?? "")?",
             isPresented: Binding { unlinking != nil } set: { if !$0 { unlinking = nil } }, presenting: unlinking
@@ -134,6 +158,80 @@ struct ProfilePage: View {
         }
     }
 
+    // MARK: Codes and passkeys
+
+    private var codes: some View {
+        Section {
+            if session.account?.hasCodes == true {
+                LabeledContent("Two-Factor Codes", value: String(localized: "On"))
+                Button("Turn Off…") { isStoppingCodes = true }
+            } else {
+                Button("Set Up Two-Factor Codes") { startCodes() }.disabled(isStartingCodes)
+            }
+        } footer: {
+            Text("When you sign in, also ask for a code from an authenticator app.")
+        }
+    }
+
+    private func startCodes() {
+        isStartingCodes = true
+        Task {
+            do { setup = try await session.startCodes() } catch { problem = Problem(title: SignInProblem(error).text) }
+            isStartingCodes = false
+        }
+    }
+
+    private func list(_ passkeys: [Passkey]) -> some View {
+        Section {
+            ForEach(passkeys) { passkey in
+                HStack(spacing: 12) {
+                    Image.passkey.resizable().scaledToFit().frame(width: 22, height: 22).accessibilityHidden(true)
+                    VStack(alignment: .leading) {
+                        if passkey.name.isEmpty { Text("Passkey") } else { Text(verbatim: passkey.name) }
+                        Text("Added on \(passkey.created.formatted(date: .abbreviated, time: .omitted))")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if hasOtherWay {
+                        // Grey, as the accent colour is red already.
+                        Button("Remove") { removing = passkey }.tint(.secondary)
+                    }
+                }
+                .buttonStyle(.borderless)
+            }
+            Button("Add Passkey") {
+                changePasskeys { try await session.addPasskey { try await browser.visit($0) } }
+            }
+        } header: {
+            Text("Passkeys")
+        } footer: {
+            Text("Sign in with Face ID, Touch ID or your passcode instead of a password.")
+        }
+        .disabled(isChangingPasskeys)
+    }
+
+    /// Whether they can still sign in if one of the passkeys or links goes.
+    private var hasOtherWay: Bool {
+        session.account?.hasPassword == true
+            || providers.count { linked.contains($0.id) } + (passkeys?.count ?? 0) > 1
+    }
+
+    private func changePasskeys(_ work: @escaping () async throws -> Void) {
+        isChangingPasskeys = true
+        Task {
+            do {
+                try await work()
+                let now = try await session.passkeys()
+                withAnimation { passkeys = now }
+            } catch where isCancelled(error) {
+            } catch {
+                problem = Problem(title: SignInProblem(error).text)
+            }
+            isChangingPasskeys = false
+        }
+    }
+
     // MARK: Linked accounts
 
     private var links: some View {
@@ -147,7 +245,7 @@ struct ProfilePage: View {
                         ProgressView()
                     } else if !linked.contains(provider.id) {
                         Button("Link") { link(provider) }.accessibilityLabel("Link \(provider.name)")
-                    } else if isOnlyWay(provider) {
+                    } else if !hasOtherWay {
                         Text("Linked").foregroundStyle(.secondary)
                     } else {
                         // Grey, as the accent colour is red already.
@@ -163,18 +261,14 @@ struct ProfilePage: View {
         }
     }
 
-    /// Whether they could not sign in any more without it.
-    private func isOnlyWay(_ provider: Provider) -> Bool {
-        session.account?.hasPassword != true
-            && !providers.contains { $0 != provider && linked.contains($0.id) }
-    }
-
     private func loadLinks() async {
         // The page is complete without them, so nobody is told if it fails.
         while !Task.isCancelled {
-            if let all = try? await session.providers(), let mine = try? await session.linkedProviders() {
+            if let all = try? await session.providers(), let mine = try? await session.linkedProviders(),
+                let keys = try? await session.passkeys()
+            {
                 linked = mine
-                withAnimation { providers = all }
+                withAnimation { (providers, passkeys) = (all, keys) }
                 return
             }
             try? await Task.sleep(for: .seconds(5))

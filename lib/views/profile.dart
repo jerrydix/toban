@@ -12,6 +12,7 @@ import '../user_auth/widgets/form_container.dart';
 import '../user_auth/widgets/provider_buttons.dart';
 import '../utils/busy.dart';
 import '../widgets/adaptive.dart';
+import 'codes_dialog.dart';
 
 /// The user's own account: their picture, their name and how they sign in.
 class ProfilePage extends StatefulWidget {
@@ -24,6 +25,9 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   List<Provider> _providers = const [];
   Set<String> _linked = const {};
+
+  /// Null until the server has answered.
+  List<Passkey>? _passkeys;
 
   @override
   void initState() {
@@ -45,13 +49,15 @@ class _ProfilePageState extends State<ProfilePage> {
       try {
         final providers = await Session.providers();
         final linked = await Session.linkedProviders();
+        final passkeys = await Session.passkeys();
         if (!mounted) return;
         return setState(() {
           _providers = providers;
           _linked = linked;
+          _passkeys = passkeys;
         });
       } catch (e) {
-        debugPrint('Loading the linked accounts failed: $e');
+        debugPrint('Loading the ways to sign in failed: $e');
         await Future<void>.delayed(const Duration(seconds: 5));
       }
     }
@@ -79,6 +85,46 @@ class _ProfilePageState extends State<ProfilePage> {
       final linked = await Session.linkedProviders();
       if (mounted) setState(() => _linked = linked);
     }, problem: (e) => authErrorMessage(e, loc));
+  }
+
+  Future<void> _changePasskeys(Future<void> Function() change) {
+    final loc = AppLocalizations.of(context)!;
+    return _save(() async {
+      await change();
+      final passkeys = await Session.passkeys();
+      if (mounted) setState(() => _passkeys = passkeys);
+    }, problem: (e) => authErrorMessage(e, loc));
+  }
+
+  Future<void> _removePasskey(Passkey passkey) async {
+    final loc = AppLocalizations.of(context)!;
+    final sure = await confirm(context,
+        title: loc.passkey_remove_t,
+        message: loc.passkey_remove_text,
+        action: loc.picture_remove);
+    if (sure && mounted) {
+      await _changePasskeys(() => Session.removePasskey(passkey));
+    }
+  }
+
+  Future<void> _setUpCodes() async {
+    final loc = AppLocalizations.of(context)!;
+    await _save(() async {
+      final (:secret, :address) = await Session.startCodes();
+      if (!mounted) return;
+      // Not awaited, or the spinner would stay on top of it.
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => CodesDialog(secret: secret, address: address),
+      ).ignore();
+    }, problem: (e) => authErrorMessage(e, loc));
+  }
+
+  Future<void> _stopCodes() {
+    final loc = AppLocalizations.of(context)!;
+    return askForCode(context,
+        title: loc.codes_off_t, action: loc.codes_off, use: Session.stopCodes);
   }
 
   Future<void> _choosePicture() async {
@@ -118,7 +164,6 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _linkButton(Provider provider, bool canUnlink, AppLocalizations loc) {
-    final grey = Theme.of(context).colorScheme.onSurfaceVariant;
     if (!_linked.contains(provider.id)) {
       return TextButton(
         onPressed: () => _changeLinks(() => Session.signInWith(provider.id)),
@@ -127,9 +172,7 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     }
     return TextButton(
-      // Grey, as the main colour is red already.
-      style: TextButton.styleFrom(
-          foregroundColor: grey, disabledForegroundColor: grey),
+      style: _grey,
       onPressed: canUnlink ? () => _unlink(provider) : null,
       child: Text(canUnlink ? loc.unlink : loc.linked,
           semanticsLabel: canUnlink
@@ -138,11 +181,69 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// Whether there is another way to sign in if one of these goes.
+  bool _canDoWithoutOne(Account account) =>
+      account.hasPassword ||
+      _providers.where((p) => _linked.contains(p.id)).length +
+              (_passkeys?.length ?? 0) >
+          1;
+
+  Widget _codes(Account account, AppLocalizations loc) => ListTile(
+        leading: const Icon(Icons.pin_outlined),
+        title: Text(loc.codes),
+        subtitle: Text(account.hasCodes ? loc.codes_on : loc.codes_desc),
+        trailing: TextButton(
+          style: account.hasCodes ? _grey : null,
+          onPressed: account.hasCodes ? _stopCodes : _setUpCodes,
+          child: Text(account.hasCodes ? loc.codes_off : loc.codes_set_up,
+              semanticsLabel: '${loc.codes}: '
+                  '${account.hasCodes ? loc.codes_off : loc.codes_set_up}'),
+        ),
+      );
+
+  Widget _passkeyList(
+      List<Passkey> passkeys, Account account, AppLocalizations loc) {
+    final canRemove = _canDoWithoutOne(account);
+    final dates = MaterialLocalizations.of(context);
+    String name(Passkey passkey) =>
+        passkey.name.isEmpty ? loc.passkey : passkey.name;
+    return _Section(title: loc.passkeys, children: [
+      for (final passkey in passkeys)
+        ListTile(
+          leading: const Icon(passkeyIcon),
+          title: Text(name(passkey)),
+          subtitle: Text(
+              loc.passkey_added(dates.formatShortDate(passkey.created))),
+          trailing: canRemove
+              ? TextButton(
+                  style: _grey,
+                  onPressed: () => _removePasskey(passkey),
+                  child: Text(loc.picture_remove,
+                      semanticsLabel:
+                          '${loc.picture_remove}: ${name(passkey)}'),
+                )
+              : null,
+        ),
+      if (hasPasskeys)
+        ListTile(
+          leading: const Icon(Icons.add),
+          title: Text(loc.passkey_add),
+          subtitle: passkeys.isEmpty ? Text(loc.passkey_desc) : null,
+          onTap: () => _changePasskeys(Session.addPasskey),
+        ),
+    ]);
+  }
+
+  /// For taking something away: the main colour is red already.
+  ButtonStyle get _grey {
+    final grey = Theme.of(context).colorScheme.onSurfaceVariant;
+    return TextButton.styleFrom(
+        foregroundColor: grey, disabledForegroundColor: grey);
+  }
+
   Widget _links(Account account, AppLocalizations loc) {
     final colors = Theme.of(context).colorScheme;
-    // Whoever has no password needs at least one of them.
-    final linked = _providers.where((p) => _linked.contains(p.id)).length;
-    final canUnlink = account.hasPassword || linked > 1;
+    final canUnlink = _canDoWithoutOne(account);
     return _Section(title: loc.linked_accounts, children: [
       for (final provider in _providers)
         ListTile(
@@ -224,7 +325,11 @@ class _ProfilePageState extends State<ProfilePage> {
                             context: context,
                             builder: (_) => const PasswordDialog()),
                       ),
+                    _codes(account, loc),
                   ]),
+                  if (_passkeys case final passkeys?
+                      when hasPasskeys || passkeys.isNotEmpty)
+                    _passkeyList(passkeys, account, loc),
                   if (_providers.isNotEmpty) _links(account, loc),
                 ],
               ),

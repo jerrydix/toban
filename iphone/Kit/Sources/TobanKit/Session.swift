@@ -10,6 +10,9 @@ public struct Account: Codable, Equatable, Sendable {
     /// the like has none.
     public let hasPassword: Bool
 
+    /// Whether signing in takes a code from an authenticator app as well.
+    public fileprivate(set) var hasCodes: Bool
+
     /// What the server calls the file. A new picture has a new name.
     fileprivate let picture: String
 
@@ -26,6 +29,7 @@ public struct Account: Codable, Equatable, Sendable {
         // not sign anybody out.
         email = try record.decodeIfPresent(String.self, forKey: .email) ?? ""
         hasPassword = try record.decodeIfPresent(Bool.self, forKey: .hasPassword) ?? false
+        hasCodes = try record.decodeIfPresent(Bool.self, forKey: .hasCodes) ?? false
         picture = try record.decodeIfPresent(String.self, forKey: .picture) ?? ""
     }
 }
@@ -35,6 +39,39 @@ public struct Account: Codable, Equatable, Sendable {
 public struct Provider: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
+}
+
+/// Something on a device that signs the user in once they have unlocked it.
+public struct Passkey: Identifiable, Equatable, Sendable, Decodable {
+    public let id: String
+
+    /// Where it is kept, like "Apple Passwords". Empty if that is unknown.
+    public let name: String
+    public let created: Date
+
+    private enum CodingKeys: CodingKey { case id, name, created }
+
+    public init(from decoder: any Decoder) throws {
+        let record = try decoder.container(keyedBy: CodingKeys.self)
+        id = try record.decode(String.self, forKey: .id)
+        name = try record.decode(String.self, forKey: .name)
+        created = try Date(
+            record.decode(String.self, forKey: .created),
+            strategy: .iso8601.year().month().day().dateTimeSeparator(.space).time(includingFractionalSeconds: true))
+    }
+}
+
+/// The password was right, or a provider has vouched for the user, but the
+/// server wants to see a code as well: `Session.enter(code:after:)`.
+public struct CodeNeeded: Error {
+    let id: String
+}
+
+/// What an authenticator app needs to know: as text, or as an address that opens
+/// one.
+public struct CodeSetup: Sendable {
+    public let secret: String
+    public let address: URL
 }
 
 /// Who is signed in on this phone, and which apartment they live in.
@@ -92,7 +129,8 @@ public final class Session {
     public func signIn(email: String, password: String) async throws {
         // Anonymous: after a new password the server turns down anything that
         // comes with the old token, even this.
-        try await enter("auth-with-password", ["identity": email, "password": password], isAnonymous: true)
+        try await enter(
+            "api/collections/users/auth-with-password", ["identity": email, "password": password], isAnonymous: true)
     }
 
     /// Creates an account and signs in with it. The server fills in a missing
@@ -165,16 +203,80 @@ public final class Session {
         if value("error") == "access_denied" { throw CancellationError() }
         // Nor may it end up in another account than the one it was meant for.
         guard let code = value("code"), account?.id == user else { throw SignInRefused() }
-        try await enter("auth-with-oauth2", [
+        try await enter("api/collections/users/auth-with-oauth2", [
             "provider": provider.id, "code": code, "codeVerifier": method.codeVerifier,
             "redirectURL": returnURL,
         ])
     }
 
-    private func enter(_ way: String, _ proof: [String: String], isAnonymous: Bool = false) async throws {
-        let data = try await server.send(
-            "POST", "api/collections/users/\(way)", body: proof, isAnonymous: isAnonymous)
-        keep(try JSONDecoder().decode(Pass.self, from: data))
+    private func enter(_ way: String, _ proof: any Encodable, isAnonymous: Bool = false) async throws {
+        do {
+            let data = try await server.send("POST", way, body: proof, isAnonymous: isAnonymous)
+            keep(try JSONDecoder().decode(Pass.self, from: data))
+        } catch let error as ServerError {
+            guard error.status == 401, let id = error.mfaID else { throw error }
+            throw CodeNeeded(id: id)
+        }
+    }
+
+    /// Finishes signing in with a code from the authenticator app, or a recovery
+    /// code.
+    public func enter(code: String, after first: CodeNeeded) async throws {
+        try await enter("api/toban/codes/sign-in", ["mfaId": first.id, "code": code])
+    }
+
+    // MARK: Passkeys
+
+    // They belong to the server's website. An app may only use them itself with
+    // an entitlement (Associated Domains) from Apple's paid program, so `visit`
+    // shows a page of the website, web/passkey.html, like that of a provider.
+
+    /// Signs in with a passkey, which also says whose it is. Throws a
+    /// `CancellationError` when they change their mind, like the next two.
+    public func signInWithPasskey(visit: (URL) async throws -> URL) async throws {
+        try await enter("api/toban/passkeys/sign-in", passkey("use", for: "sign-in", visit: visit))
+    }
+
+    /// Creates an account that has a passkey instead of a password.
+    public func signUpWithPasskey(name: String, email: String, visit: (URL) async throws -> URL) async throws {
+        try await enter(
+            "api/toban/passkeys/sign-up",
+            passkey("create", for: "sign-up", ["name": name, "email": email], visit: visit))
+    }
+
+    public func addPasskey(visit: (URL) async throws -> URL) async throws {
+        _ = try await call("passkeys/add", passkey("create", for: "add", visit: visit))
+    }
+
+    private func passkey(
+        _ action: String, for goal: String, _ body: [String: String] = [:], visit: (URL) async throws -> URL
+    ) async throws -> PasskeyAnswer {
+        let options = try JSONSerialization.jsonObject(with: await call("passkeys/ask-to-\(goal)", body))
+        let state = "app-\(UUID().uuidString)"
+        let question = try JSONSerialization.data(withJSONObject: ["state": state, action: options])
+        var page = URLComponents(url: server.url.appending(path: "passkey.html"), resolvingAgainstBaseURL: false)!
+        page.fragment = question.base64EncodedString()
+            .replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")
+
+        let address = try await visit(page.url!)
+        let answer = URLComponents(url: address, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String? { answer.first { $0.name == name }?.value }
+        // Without this a prepared link could sign somebody in to an account
+        // that is not theirs.
+        guard value("state") == state else { throw SignInRefused() }
+        if let error = value("error") {
+            throw error == "cancelled" ? CancellationError() : PasskeyRefused(reason: error)
+        }
+        return try JSONDecoder().decode(PasskeyAnswer.self, from: Data((value("answer") ?? "").utf8))
+    }
+
+    /// Those of the user, the oldest first.
+    public func passkeys() async throws -> [Passkey] {
+        try await server.records("passkeys", sort: "created")
+    }
+
+    public func remove(_ passkey: Passkey) async throws {
+        try await server.send("DELETE", "api/collections/passkeys/records/\(passkey.id)")
     }
 
     public func signOut() {
@@ -212,14 +314,32 @@ public final class Session {
 
     /// Signs out all other devices, as they only know the old password.
     public func changePassword(from old: String, to new: String) async throws {
-        guard let account else { return }
         isChangingPassword = true
         defer { isChangingPassword = false }
-        try await server.update(
-            "users", account.id, ["oldPassword": old, "password": new, "passwordConfirm": new])
-        // The server has signed out this phone as well.
-        do { try await signIn(email: account.email, password: new) } catch { signOut() }
+        try await enter("api/toban/password", ["oldPassword": old, "password": new])
         server.live.refresh()
+    }
+
+    /// Gets a new secret for an authenticator app. Nothing changes before
+    /// `confirmCodes`.
+    public func startCodes() async throws -> CodeSetup {
+        struct Answer: Decodable { let secret: String, uri: URL }
+        let answer = try JSONDecoder().decode(Answer.self, from: await call("codes/start"))
+        return CodeSetup(secret: answer.secret, address: answer.uri)
+    }
+
+    /// Has the server ask for codes from now on, as `code` shows that the app is
+    /// set up. Returns the recovery codes, which cannot be seen again.
+    public func confirmCodes(_ code: String) async throws -> [String] {
+        struct Answer: Decodable { let recovery: [String] }
+        let answer = try JSONDecoder().decode(Answer.self, from: await call("codes/confirm", ["code": code]))
+        note { $0.hasCodes = true }
+        return answer.recovery
+    }
+
+    public func stopCodes(_ code: String) async throws {
+        _ = try await call("codes/stop", ["code": code])
+        note { $0.hasCodes = false }
     }
 
     private struct Link: Decodable { let id: String, provider: String }
@@ -305,8 +425,12 @@ public final class Session {
     /// Notes a move the server has just confirmed, without waiting for it to
     /// come back as a live change.
     func moved(to wgID: String?) {
+        note { $0.wg = wgID ?? "" }
+    }
+
+    private func note(_ change: (inout Account) -> Void) {
         guard var account else { return }
-        account.wg = wgID ?? ""
+        change(&account)
         update(account)
     }
 
@@ -353,17 +477,42 @@ public final class Session {
 /// The provider did not vouch for the user, or nobody here asked it to.
 struct SignInRefused: Error {}
 
+/// What the browser says about a passkey, for the server to check.
+private struct PasskeyAnswer: Codable {
+    let id: String, rawId: String, type: String, response: [String: String]
+}
+
+/// The browser did not create or use a passkey. `reason` is an `error` from
+/// web/passkey.js.
+struct PasskeyRefused: Error {
+    let reason: String
+}
+
 /// Why signing in, or changing how to, did not work.
 public enum SignInProblem: Sendable {
     case noConnection, wrongLogin, wrongPassword, emailTaken, emailInvalid, passwordShort
-    case linkedElsewhere, somethingWrong
+    case linkedElsewhere, unknownPasskey, hasPasskey, noPasskeys
+    case wrongCode, tooManyCodes, tooLate, somethingWrong
 
     public init(_ error: any Error) {
         self = .somethingWrong
         if isUnreachable(error) {
             self = .noConnection
-        } else if (error as? ServerError)?.result == "linked_elsewhere" {
-            self = .linkedElsewhere
+        } else if let error = error as? PasskeyRefused {
+            switch error.reason {
+            case "exists": self = .hasPasskey
+            case "unsupported": self = .noPasskeys
+            default: break
+            }
+        } else if let result = (error as? ServerError)?.result {
+            switch result {
+            case "linked_elsewhere": self = .linkedElsewhere
+            case "unknown_passkey": self = .unknownPasskey
+            case "wrong_code": self = .wrongCode
+            case "too_many_codes": self = .tooManyCodes
+            case "sign_in_again": self = .tooLate
+            default: break
+            }
         } else if (error as? ServerError)?.fields["oldPassword"] != nil {
             self = .wrongPassword
         } else if let error = error as? ServerError, !error.path.hasSuffix("/auth-with-oauth2") {
@@ -374,7 +523,10 @@ public enum SignInProblem: Sendable {
             case (_, "validation_min_text_constraint", _): self = .passwordShort
             case (_, .some, _), (_, _, .some): self = .wrongLogin
             // The one case where the server deliberately does not say more.
-            default: if error.fields.isEmpty, error.status == 400 { self = .wrongLogin }
+            default:
+                if error.fields.isEmpty, error.status == 400, error.path.hasSuffix("/auth-with-password") {
+                    self = .wrongLogin
+                }
             }
         }
     }

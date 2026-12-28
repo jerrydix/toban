@@ -985,6 +985,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This account is already linked to another toban account.'**
   String get linked_elsewhere;
+
+  /// No description provided for @passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get passkeys;
+
+  /// No description provided for @passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey'**
+  String get passkey;
+
+  /// No description provided for @passkey_add.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a passkey'**
+  String get passkey_add;
+
+  /// No description provided for @passkey_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with your face, your finger or your device\'s code.'**
+  String get passkey_desc;
+
+  /// No description provided for @passkey_added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added on {date}'**
+  String passkey_added(String date);
+
+  /// No description provided for @passkey_remove_t.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this passkey?'**
+  String get passkey_remove_t;
+
+  /// No description provided for @passkey_remove_text.
+  ///
+  /// In en, this message translates to:
+  /// **'You can then no longer sign in with it. Delete it on your device as well.'**
+  String get passkey_remove_text;
+
+  /// No description provided for @passkey_unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey does not belong to any toban account.'**
+  String get passkey_unknown;
+
+  /// No description provided for @passkey_exists.
+  ///
+  /// In en, this message translates to:
+  /// **'This device already has a passkey for your account.'**
+  String get passkey_exists;
+
+  /// No description provided for @passkey_unsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not support passkeys.'**
+  String get passkey_unsupported;
+
+  /// No description provided for @passkey_sign_up.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in your username and email address first. You don\'t need a password.'**
+  String get passkey_sign_up;
+
+  /// No description provided for @codes.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-factor codes'**
+  String get codes;
+
+  /// No description provided for @codes_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'When you sign in, also ask for a code from an authenticator app.'**
+  String get codes_desc;
+
+  /// No description provided for @codes_on.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned on'**
+  String get codes_on;
+
+  /// No description provided for @codes_set_up.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get codes_set_up;
+
+  /// No description provided for @codes_off.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get codes_off;
+
+  /// No description provided for @codes_off_t.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off two-factor codes?'**
+  String get codes_off_t;
+
+  /// No description provided for @codes_scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this with your authenticator app, or copy the key into it. Then enter the code it shows.'**
+  String get codes_scan;
+
+  /// No description provided for @codes_open.
+  ///
+  /// In en, this message translates to:
+  /// **'Open app'**
+  String get codes_open;
+
+  /// No description provided for @codes_no_app.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no authenticator app on this device.'**
+  String get codes_no_app;
+
+  /// No description provided for @codes_copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy key'**
+  String get codes_copy;
+
+  /// No description provided for @copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// No description provided for @copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get copied;
+
+  /// No description provided for @done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get done;
+
+  /// No description provided for @code.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get code;
+
+  /// No description provided for @code_t.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your code'**
+  String get code_t;
+
+  /// No description provided for @code_text.
+  ///
+  /// In en, this message translates to:
+  /// **'Your authenticator app shows it.'**
+  String get code_text;
+
+  /// No description provided for @code_recovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a recovery code'**
+  String get code_recovery;
+
+  /// No description provided for @code_recovery_text.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter one of the recovery codes that you saved.'**
+  String get code_recovery_text;
+
+  /// No description provided for @recovery_codes.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery codes'**
+  String get recovery_codes;
+
+  /// No description provided for @recovery_codes_text.
+  ///
+  /// In en, this message translates to:
+  /// **'If you lose your authenticator app, you can sign in with one of these instead. Each works once. Save them now, they will not be shown again.'**
+  String get recovery_codes_text;
+
+  /// No description provided for @code_wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is not right.'**
+  String get code_wrong;
+
+  /// No description provided for @code_wait.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong codes. Please wait a while and try again.'**
+  String get code_wait;
+
+  /// No description provided for @code_too_late.
+  ///
+  /// In en, this message translates to:
+  /// **'That took too long. Please sign in again.'**
+  String get code_too_late;
 }
 
 class _AppLocalizationsDelegate

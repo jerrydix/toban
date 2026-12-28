@@ -189,5 +189,46 @@
       }
     }
   },
-  "linked_elsewhere": "This account is already linked to another toban account."
+  "linked_elsewhere": "This account is already linked to another toban account.",
+  "passkeys": "Passkeys",
+  "passkey": "Passkey",
+  "passkey_add": "Add a passkey",
+  "passkey_desc": "Sign in with your face, your finger or your device's code.",
+  "passkey_added": "Added on {date}",
+  "@passkey_added": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "passkey_remove_t": "Remove this passkey?",
+  "passkey_remove_text": "You can then no longer sign in with it. Delete it on your device as well.",
+  "passkey_unknown": "This passkey does not belong to any toban account.",
+  "passkey_exists": "This device already has a passkey for your account.",
+  "passkey_unsupported": "This device does not support passkeys.",
+  "passkey_sign_up": "Fill in your username and email address first. You don't need a password.",
+  "codes": "Two-factor codes",
+  "codes_desc": "When you sign in, also ask for a code from an authenticator app.",
+  "codes_on": "Turned on",
+  "codes_set_up": "Set up",
+  "codes_off": "Turn off",
+  "codes_off_t": "Turn off two-factor codes?",
+  "codes_scan": "Scan this with your authenticator app, or copy the key into it. Then enter the code it shows.",
+  "codes_open": "Open app",
+  "codes_no_app": "There is no authenticator app on this device.",
+  "codes_copy": "Copy key",
+  "copy": "Copy",
+  "copied": "Copied",
+  "done": "Done",
+  "code": "Code",
+  "code_t": "Enter your code",
+  "code_text": "Your authenticator app shows it.",
+  "code_recovery": "Use a recovery code",
+  "code_recovery_text": "Enter one of the recovery codes that you saved.",
+  "recovery_codes": "Recovery codes",
+  "recovery_codes_text": "If you lose your authenticator app, you can sign in with one of these instead. Each works once. Save them now, they will not be shown again.",
+  "code_wrong": "This code is not right.",
+  "code_wait": "Too many wrong codes. Please wait a while and try again.",
+  "code_too_late": "That took too long. Please sign in again."
 }
