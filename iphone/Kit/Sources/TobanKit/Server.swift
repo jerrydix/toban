@@ -9,6 +9,9 @@ public final class Server {
     /// Of whoever is signed in, see `Session`.
     var token: String?
 
+    /// Called when the server turns `token` down.
+    var tokenRefused: () -> Void = {}
+
     let web: URLSession = {
         let settings = URLSessionConfiguration.ephemeral
         // Gives up on a server that does not answer. A tick made on a network
@@ -23,27 +26,38 @@ public final class Server {
         self.url = url
     }
 
-    func request(_ path: String, query: [URLQueryItem] = []) -> URLRequest {
+    func request(_ path: String, query: [URLQueryItem] = [], isAnonymous: Bool = false) -> URLRequest {
         var address = URLComponents(url: url.appending(path: path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { address.queryItems = query }
         var request = URLRequest(url: address.url!)
-        if let token { request.setValue(token, forHTTPHeaderField: "Authorization") }
+        if let token, !isAnonymous { request.setValue(token, forHTTPHeaderField: "Authorization") }
         return request
     }
 
     /// Throws a `ServerError` for every answer that is not a success.
     @discardableResult
     func send(
-        _ method: String, _ path: String, query: [URLQueryItem] = [], body: (any Encodable)? = nil
+        _ method: String, _ path: String, query: [URLQueryItem] = [], body: (any Encodable)? = nil,
+        isAnonymous: Bool = false
     ) async throws -> Data {
-        var request = request(path, query: query)
+        var request = request(path, query: query, isAnonymous: isAnonymous)
         request.httpMethod = method
         if let body {
             request.httpBody = try JSONEncoder().encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
+        return try await answer(to: request, path)
+    }
+
+    private func answer(to request: URLRequest, _ path: String) async throws -> Data {
         let (data, response) = try await web.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        // (`Session.renew` deals with its own answer.)
+        if status == 401, let token, !path.hasSuffix("/auth-refresh"),
+            request.value(forHTTPHeaderField: "Authorization") == token
+        {
+            tokenRefused()
+        }
         guard 200..<300 ~= status else { throw ServerError(status: status, path: path, data: data) }
         return data
     }
@@ -70,8 +84,29 @@ public final class Server {
         let items: [Record]
     }
 
-    func update(_ collection: String, _ id: String, _ changes: any Encodable) async throws {
+    /// Returns the record as it is now.
+    @discardableResult
+    func update(_ collection: String, _ id: String, _ changes: any Encodable) async throws -> Data {
         try await send("PATCH", "api/collections/\(collection)/records/\(id)", body: changes)
+    }
+
+    /// Puts a JPEG into `field` of a record, and returns the record.
+    func upload(_ jpeg: Data, as field: String, to collection: String, _ id: String) async throws -> Data {
+        let path = "api/collections/\(collection)/records/\(id)"
+        let border = UUID().uuidString
+        var request = request(path)
+        request.httpMethod = "PATCH"
+        request.setValue("multipart/form-data; boundary=\(border)", forHTTPHeaderField: "Content-Type")
+        request.httpBody =
+            Data(
+                """
+                --\(border)\r
+                Content-Disposition: form-data; name="\(field)"; filename="\(field).jpg"\r
+                Content-Type: image/jpeg\r
+                \r
+
+                """.utf8) + jpeg + Data("\r\n--\(border)--\r\n".utf8)
+        return try await answer(to: request, path)
     }
 }
 

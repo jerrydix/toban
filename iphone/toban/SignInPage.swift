@@ -141,7 +141,7 @@ extension View {
         padding(.horizontal, 16).frame(minHeight: 50)
     }
 
-    fileprivate func asPassword(_ type: UITextContentType) -> some View {
+    func asPassword(_ type: UITextContentType) -> some View {
         textContentType(type)
             // iOS may show a new password while it is typed, and then starts it
             // with a capital letter like any other text.
@@ -173,12 +173,51 @@ private final class Attempt {
         Task {
             do {
                 try await work()
-            } catch is CancellationError {
-            } catch ASWebAuthenticationSessionError.canceledLogin {
+            } catch where isCancelled(error) {
             } catch {
                 withAnimation { problem = SignInProblem(error) }
             }
             isRunning = false
+        }
+    }
+}
+
+/// Whether the user has changed their mind.
+func isCancelled(_ error: any Error) -> Bool {
+    error is CancellationError || (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+}
+
+extension WebAuthenticationSession {
+    /// Shows the page of a provider and returns the address it sends the user
+    /// back to.
+    func visit(_ page: URL) async throws -> URL {
+        try await authenticate(
+            using: page, callback: .customScheme(Session.returnScheme), additionalHeaderFields: [:])
+    }
+}
+
+extension SignInProblem {
+    var text: LocalizedStringKey {
+        switch self {
+        case .noConnection: "No connection to the server."
+        case .wrongLogin: "Wrong email address or password."
+        case .wrongPassword: "The current password is wrong."
+        case .emailTaken: "There is already an account with this email address."
+        case .emailInvalid: "Please enter a valid email address."
+        case .passwordShort: "The password needs at least 8 characters."
+        case .linkedElsewhere: "This account is already linked to another toban account."
+        case .somethingWrong: "Something went wrong"
+        }
+    }
+}
+
+extension Provider {
+    var icon: Image {
+        switch id {
+        case "google": Image(.google)
+        case "github": Image(.gitHub)
+        case "apple": Image(systemName: "apple.logo")
+        default: Image(systemName: "key")
         }
     }
 }
@@ -212,7 +251,7 @@ private struct SignInForm<Fields: View, Below: View, Action: View, Footer: View>
                 .background(.row, in: .rect(cornerRadius: 26, style: .continuous))
                 below
                 if let problem = attempt.problem {
-                    Label(text(problem), systemImage: "exclamationmark.circle")
+                    Label(problem.text, systemImage: "exclamationmark.circle")
                         .font(.subheadline)
                         .foregroundStyle(.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -233,17 +272,6 @@ private struct SignInForm<Fields: View, Below: View, Action: View, Footer: View>
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .background(.page)
-    }
-
-    private func text(_ problem: SignInProblem) -> LocalizedStringKey {
-        switch problem {
-        case .noConnection: "No connection to the server."
-        case .wrongLogin: "Wrong email address or password."
-        case .emailTaken: "There is already an account with this email address."
-        case .emailInvalid: "Please enter a valid email address."
-        case .passwordShort: "The password needs at least 8 characters."
-        case .somethingWrong: "Something went wrong"
-        }
     }
 }
 
@@ -283,28 +311,15 @@ private struct ProviderButtons: View {
         ForEach(providers) { provider in
             Button {
                 attempt.run {
-                    try await session.signIn(with: provider) { page in
-                        try await browser.authenticate(
-                            using: page, callback: .customScheme(Session.returnScheme),
-                            additionalHeaderFields: [:])
-                    }
+                    try await session.signIn(with: provider) { try await browser.visit($0) }
                 }
             } label: {
                 HStack(spacing: 10) {
-                    icon(provider).resizable().scaledToFit().frame(width: 22, height: 22)
+                    provider.icon.resizable().scaledToFit().frame(width: 22, height: 22)
                     Text(verbatim: provider.name)
                 }
             }
             .buttonStyle(WideButtonStyle())
-        }
-    }
-
-    private func icon(_ provider: Provider) -> Image {
-        switch provider.id {
-        case "google": Image(.google)
-        case "github": Image(.gitHub)
-        case "apple": Image(systemName: "apple.logo")
-        default: Image(systemName: "key")
         }
     }
 }

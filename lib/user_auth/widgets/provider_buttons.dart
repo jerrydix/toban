@@ -50,22 +50,6 @@ class _ProviderButtonsState extends State<ProviderButtons> {
     }
   }
 
-  Widget _icon(String provider) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSecondary;
-    return switch (provider) {
-      'google' => Image.asset('assets/google_logo.png', height: 40),
-      // The buttons are dark in the light theme and the other way round.
-      'github' => Image.asset(
-          theme.brightness == Brightness.light
-              ? 'assets/github-mark-white.png'
-              : 'assets/github-mark.png',
-          height: 40),
-      'apple' => Icon(Icons.apple, size: 40, color: color),
-      _ => Icon(Icons.key, size: 40, color: color),
-    };
-  }
-
   @override
   Widget build(BuildContext context) => AnimatedSize(
         duration: const Duration(milliseconds: 200),
@@ -83,7 +67,9 @@ class _ProviderButtonsState extends State<ProviderButtons> {
                     for (final (:id, :name) in _providers)
                       AuthButton(
                         name: name,
-                        icon: _icon(id),
+                        icon: ProviderIcon(id,
+                            size: 40,
+                            color: Theme.of(context).colorScheme.onSecondary),
                         // Four full-size buttons don't fit next to each other
                         // on a phone.
                         padding: _providers.length > 3 ? 14 : 20,
@@ -95,6 +81,30 @@ class _ProviderButtonsState extends State<ProviderButtons> {
                 const SizedBox(height: 20),
               ]),
       );
+}
+
+/// The logo of the provider with this [id].
+class ProviderIcon extends StatelessWidget {
+  final String id;
+  final double size;
+
+  /// What text next to it would have. Google's logo has its own colours.
+  final Color color;
+
+  const ProviderIcon(this.id,
+      {super.key, required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) => switch (id) {
+        'google' => Image.asset('assets/google_logo.png', height: size),
+        'github' => Image.asset(
+            ThemeData.estimateBrightnessForColor(color) == Brightness.light
+                ? 'assets/github-mark-white.png'
+                : 'assets/github-mark.png',
+            height: size),
+        'apple' => Icon(Icons.apple, size: size, color: color),
+        _ => Icon(Icons.key, size: size, color: color),
+      };
 }
 
 class _Or extends StatelessWidget {

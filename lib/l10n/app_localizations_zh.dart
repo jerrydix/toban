@@ -394,4 +394,68 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get save => '保存';
+
+  @override
+  String get profile => '个人资料';
+
+  @override
+  String get name => '名字';
+
+  @override
+  String get picture_add => '添加照片';
+
+  @override
+  String get picture_choose => '更换照片';
+
+  @override
+  String get picture_remove => '移除';
+
+  @override
+  String get picture_unusable => '无法使用此图片。';
+
+  @override
+  String get change_pw => '更改密码';
+
+  @override
+  String get pw_current => '当前密码';
+
+  @override
+  String get pw_new => '新密码';
+
+  @override
+  String get pw_repeat => '再次输入新密码';
+
+  @override
+  String get pw_wrong => '当前密码错误。';
+
+  @override
+  String get pw_mismatch => '两次输入的密码不一致。';
+
+  @override
+  String get pw_other_devices => '您将在其他设备上退出登录。';
+
+  @override
+  String get linked_accounts => '已关联的账号';
+
+  @override
+  String get link => '关联';
+
+  @override
+  String get linked => '已关联';
+
+  @override
+  String get unlink => '取消关联';
+
+  @override
+  String unlink_t(String provider) {
+    return '取消关联 $provider？';
+  }
+
+  @override
+  String unlink_text(String provider) {
+    return '之后您将无法再使用 $provider 登录此账号。';
+  }
+
+  @override
+  String get linked_elsewhere => '该账号已关联到另一个 toban 账号。';
 }

@@ -19,6 +19,7 @@ struct SettingsPage: View {
         NavigationStack {
             Form {
                 Group {
+                    profile
                     you
                     apartment
                     about
@@ -57,6 +58,27 @@ struct SettingsPage: View {
     }
 
     // MARK: Sections
+
+    private var profile: some View {
+        Section {
+            NavigationLink {
+                ProfilePage()
+            } label: {
+                HStack(spacing: 14) {
+                    ProfilePicture(size: 58)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(session.account?.name ?? "").font(.title3.weight(.medium))
+                        Text(session.account?.email ?? "")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .truncationMode(.middle)
+                    }
+                    .lineLimit(1)
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
 
     private var you: some View {
         Section {

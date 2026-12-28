@@ -155,5 +155,39 @@
   "chore_exists": "This chore already exists in this role.",
   "edit_role": "Edit Role",
   "edit_chore": "Edit Chore",
-  "save": "Save"
+  "save": "Save",
+  "profile": "Profile",
+  "name": "Name",
+  "picture_add": "Add photo",
+  "picture_choose": "Change photo",
+  "picture_remove": "Remove",
+  "picture_unusable": "This picture cannot be used.",
+  "change_pw": "Change password",
+  "pw_current": "Current password",
+  "pw_new": "New password",
+  "pw_repeat": "Repeat new password",
+  "pw_wrong": "The current password is wrong.",
+  "pw_mismatch": "The passwords do not match.",
+  "pw_other_devices": "You will be signed out on your other devices.",
+  "linked_accounts": "Linked accounts",
+  "link": "Link",
+  "linked": "Linked",
+  "unlink": "Unlink",
+  "unlink_t": "Unlink {provider}?",
+  "@unlink_t": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "unlink_text": "You can then no longer sign in to this account with {provider}.",
+  "@unlink_text": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "linked_elsewhere": "This account is already linked to another toban account."
 }

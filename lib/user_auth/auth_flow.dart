@@ -7,10 +7,13 @@ import '../l10n/app_localizations.dart';
 import '../utils/busy.dart';
 import '../widgets/adaptive.dart';
 
-/// The text to show for a failed sign-in or sign-up.
+/// The text to show when signing in, or changing how to, has failed.
 String authErrorMessage(Object error, AppLocalizations loc) {
   if (isUnreachable(error)) return loc.no_connection;
   if (error is! ClientException) return loc.something_wrong;
+  if (error.response['result'] == 'linked_elsewhere') {
+    return loc.linked_elsewhere;
+  }
   // There is no form to correct after signing in with a provider.
   if (error.url?.path.endsWith('/auth-with-oauth2') ?? false) {
     return loc.something_wrong;
@@ -28,6 +31,7 @@ String authErrorMessage(Object error, AppLocalizations loc) {
     if (field == 'password' && code == 'validation_min_text_constraint') {
       return loc.password_short;
     }
+    if (field == 'oldPassword') return loc.pw_wrong;
     if (field == 'email') return loc.email_invalid;
     if (field == 'password' || field == 'identity') return loc.wrong_login;
     return loc.something_wrong;

@@ -14,9 +14,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Brings back the session, which decides what the first screen is.
   await connectBackend();
+  await Session.rememberPicture();
   // Always taken, so that it leaves the address bar.
-  final answer = takeAnswer();
-  if (Session.current == null) Session.answer = answer;
+  Session.answer = takeAnswer();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   // Notifications are initialised after the first frame (see MyAppState) so
   // the permission request can never block startup. Awaiting it here — before

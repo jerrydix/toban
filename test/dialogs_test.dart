@@ -49,8 +49,11 @@ void main() {
     await pump(
       tester,
       (context) => TextButton(
-        onPressed: () async => email = await askForEmail(context,
-            title: 'Forgot', message: 'Your email', action: 'Send'),
+        onPressed: () async => email = await askForText(context,
+            title: 'Forgot',
+            message: 'Your email',
+            hint: loc.email,
+            action: 'Send'),
         child: const Text('Ask'),
       ),
     );

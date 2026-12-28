@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:chores/data/backend.dart';
 import 'package:chores/data/session.dart';
@@ -122,6 +123,23 @@ void main() {
       expect(Session.current, isNull);
     });
 
+    test('ends on this device when the password is changed on another',
+        () async {
+      final me = await server.signUp('Ann');
+      final wg = await createWg();
+      final following = Session.follow();
+      addTearDown(following.cancel);
+      await until(() => pb.realtime.clientId.isNotEmpty, 'the connection');
+      await server.admin.collection('users').update(me.id, body: {
+        'password': 'another-one',
+        'passwordConfirm': 'another-one',
+      });
+      expect(Session.current, isNotNull);
+      // Whatever it asks for next, it learns that it is signed out.
+      await expectLater(WgRepository.fetch(wg), throwsA(anything));
+      await until(() => Session.current == null, 'signing out');
+    });
+
     test('signing out while renewing stays signed out', () async {
       await server.signUp('Ann');
       final renewing = Session.renew();
@@ -180,6 +198,109 @@ void main() {
           .collection('users')
           .update(second.id, body: {'name': 'Bobby'});
       await until(() => Session.current?.name == 'Bobby', 'the new name');
+    });
+  });
+
+  group('profile', () {
+    // The smallest picture there is.
+    final picture = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwAD'
+        'hgGAWjR9awAAAABJRU5ErkJggg==');
+
+    /// Lets the page listen, as it does in the app.
+    Future<void> follow() async {
+      final following = Session.follow();
+      addTearDown(following.cancel);
+      await until(() => pb.realtime.clientId.isNotEmpty, 'the connection');
+    }
+
+    test('a new name reaches the housemates', () async {
+      await server.signUp('Ann');
+      final wg = await createWg();
+      await Session.rename('Anna');
+      expect(Session.current!.name, 'Anna');
+      final data = await WgRepository.fetch(wg);
+      expect(data!.members.single['name'], 'Anna');
+    });
+
+    test('the picture is kept, until signing out', () async {
+      await server.signUp('Ann');
+      expect(Session.picture.value, isNull);
+      await Session.setPicture(picture);
+      expect(Session.picture.value, picture);
+      await pumpEventQueue();
+      await server.outage(() async {
+        await server.openApp();
+        expect(Session.picture.value, picture);
+      });
+      Session.signOut();
+      expect(Session.picture.value, isNull);
+      await pumpEventQueue();
+      await server.openApp();
+      expect(Session.picture.value, isNull);
+    });
+
+    test('the picture arrives from and goes with other devices', () async {
+      final me = await server.signUp('Ann');
+      await Session.setPicture(picture);
+      // A device that has never seen it.
+      await server.newDevice();
+      expect(Session.picture.value, isNull);
+      await Session.signIn(email: me.email, password: password);
+      await follow();
+      await until(() => Session.picture.value != null, 'the picture');
+      expect(Session.picture.value, picture);
+
+      await server.admin
+          .collection('users')
+          .update(me.id, body: {'picture': null});
+      await until(() => Session.picture.value == null, 'its removal');
+    });
+
+    test('the picture can be removed', () async {
+      await server.signUp('Ann');
+      await Session.setPicture(picture);
+      await Session.setPicture(null);
+      expect(Session.picture.value, isNull);
+      expect(pb.authStore.record!.get<String>('picture'), isEmpty);
+    });
+
+    test('a new password keeps this device signed in, and listening', () async {
+      final me = await server.signUp('Ann');
+      expect(me.hasPassword, isTrue);
+      await follow();
+      Future<String> change(String from, String to) async {
+        try {
+          await Session.changePassword(from: from, to: to);
+        } catch (e) {
+          return authErrorMessage(e, loc);
+        }
+        return 'no error';
+      }
+
+      expect(await change('wrong-one', 'another-one'), loc.pw_wrong);
+      expect(await change(password, 'short'), loc.password_short);
+      expect(Session.current, me);
+
+      // Not even for a moment, or it would go back to the login page.
+      final changes =
+          Session.changes.listen((_) => expect(Session.current, isNotNull));
+      expect(await change(password, 'another-one'), 'no error');
+      expect(Session.current, me);
+      await Session.renew();
+      expect(Session.current, me);
+      // The server lets go of the connection from before.
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await server.admin
+          .collection('users')
+          .update(me.id, body: {'name': 'Anna'});
+      await until(() => Session.current?.name == 'Anna', 'the new name');
+
+      await changes.cancel();
+      Session.signOut();
+      await expectLater(Session.signIn(email: me.email, password: password),
+          throwsA(anything));
+      await Session.signIn(email: me.email, password: 'another-one');
     });
   });
 

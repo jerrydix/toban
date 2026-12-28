@@ -18,13 +18,21 @@ String get backendUrl {
 
 /// The connection to the server. Ready once [connectBackend] has finished.
 late PocketBase pb;
+late _LiveConnection _live;
+
+/// Connects again for live changes. The server goes on with nobody's
+/// connection after they have changed their password.
+void reconnect() => _live.end();
+
+/// Called when the server turns the session's token down.
+void Function() onTokenRefused = () {};
 
 /// Has to finish before the first widget is built: it also brings back the
 /// session from the last time.
 Future<void> connectBackend({String? url}) async {
   final prefs = await SharedPreferences.getInstance();
   const key = 'session';
-  final live = _LiveConnection();
+  final live = _live = _LiveConnection();
   pb = PocketBase(
     url ?? backendUrl,
     authStore: AsyncAuthStore(
@@ -33,6 +41,10 @@ Future<void> connectBackend({String? url}) async {
     ),
     httpClientFactory: () => _Client(http.Client(), live),
   );
+  // The package would sign out on every 401: also on one that comes from
+  // something in front of the server, or that was meant for an older token.
+  // [onTokenRefused] looks closer.
+  pb.autoClearAuthStore(false);
   // Looks pointless, but only with a listener does the package notice that the
   // connection for live changes is gone. Without one it goes on sending
   // subscriptions to a connection that no longer exists.
@@ -151,7 +163,17 @@ class _Client extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    if (!request.url.path.endsWith('/api/realtime')) return _answer(request);
+    if (!request.url.path.endsWith('/api/realtime')) {
+      final response = await _answer(request);
+      // ([Session.renew] deals with its own answer.)
+      if (response.statusCode == 401 &&
+          pb.authStore.token.isNotEmpty &&
+          request.headers['Authorization'] == pb.authStore.token &&
+          !request.url.path.endsWith('/auth-refresh')) {
+        onTokenRefused();
+      }
+      return response;
+    }
     if (request.method == 'GET') return _live.follow(await _answer(request));
 
     // Not right away, or a server that turns down every subscription would be

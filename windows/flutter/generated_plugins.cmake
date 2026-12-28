@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   awesome_notifications
   desktop_webview_window
   dynamic_color
+  file_selector_windows
   url_launcher_windows
   window_to_front
 )

@@ -406,4 +406,70 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get save => 'Speichern';
+
+  @override
+  String get profile => 'Profil';
+
+  @override
+  String get name => 'Name';
+
+  @override
+  String get picture_add => 'Foto hinzufügen';
+
+  @override
+  String get picture_choose => 'Foto ändern';
+
+  @override
+  String get picture_remove => 'Entfernen';
+
+  @override
+  String get picture_unusable => 'Dieses Bild kann nicht verwendet werden.';
+
+  @override
+  String get change_pw => 'Passwort ändern';
+
+  @override
+  String get pw_current => 'Aktuelles Passwort';
+
+  @override
+  String get pw_new => 'Neues Passwort';
+
+  @override
+  String get pw_repeat => 'Neues Passwort wiederholen';
+
+  @override
+  String get pw_wrong => 'Das aktuelle Passwort ist falsch.';
+
+  @override
+  String get pw_mismatch => 'Die Passwörter stimmen nicht überein.';
+
+  @override
+  String get pw_other_devices =>
+      'Auf deinen anderen Geräten wirst du ausgeloggt.';
+
+  @override
+  String get linked_accounts => 'Verknüpfte Konten';
+
+  @override
+  String get link => 'Verknüpfen';
+
+  @override
+  String get linked => 'Verknüpft';
+
+  @override
+  String get unlink => 'Trennen';
+
+  @override
+  String unlink_t(String provider) {
+    return '$provider trennen?';
+  }
+
+  @override
+  String unlink_text(String provider) {
+    return 'Du kannst dich dann nicht mehr mit $provider bei diesem Konto anmelden.';
+  }
+
+  @override
+  String get linked_elsewhere =>
+      'Dieses Konto ist schon mit einem anderen toban-Konto verknüpft.';
 }

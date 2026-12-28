@@ -44,8 +44,8 @@ migrate((app) => {
   }));
   // Filled in by a hook when a sign-up comes without one.
   users.fields.getByName("name").required = true;
-  // Google and GitHub offer a profile picture. The app never shows one, so
-  // there is no reason to keep a copy.
+  // Google and GitHub offer a profile picture. It is not taken over: whoever
+  // wants one in the app chooses it there.
   users.fields.removeByName("avatar");
   users.oauth2.mappedFields.avatarURL = "";
   users.listRule = "id = @request.auth.id";

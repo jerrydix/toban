@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/breakpoints.dart';
 import '../views/dashboard.dart';
+import '../views/profile.dart';
 import '../views/settings.dart';
 import 'adaptive.dart';
 
@@ -130,7 +131,7 @@ class _NavBarState extends State<NavBar> {
       title: const Text("toban"),
       actions: [
         BarButton.icon(
-          icon: Icons.settings,
+          icon: const ProfilePicture(size: 34),
           label: AppLocalizations.of(context)!.settings,
           onPressed: openSettings,
         ),

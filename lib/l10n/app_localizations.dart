@@ -865,6 +865,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get save;
+
+  /// No description provided for @profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get profile;
+
+  /// No description provided for @name.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get name;
+
+  /// No description provided for @picture_add.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo'**
+  String get picture_add;
+
+  /// No description provided for @picture_choose.
+  ///
+  /// In en, this message translates to:
+  /// **'Change photo'**
+  String get picture_choose;
+
+  /// No description provided for @picture_remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get picture_remove;
+
+  /// No description provided for @picture_unusable.
+  ///
+  /// In en, this message translates to:
+  /// **'This picture cannot be used.'**
+  String get picture_unusable;
+
+  /// No description provided for @change_pw.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get change_pw;
+
+  /// No description provided for @pw_current.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get pw_current;
+
+  /// No description provided for @pw_new.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get pw_new;
+
+  /// No description provided for @pw_repeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat new password'**
+  String get pw_repeat;
+
+  /// No description provided for @pw_wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password is wrong.'**
+  String get pw_wrong;
+
+  /// No description provided for @pw_mismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The passwords do not match.'**
+  String get pw_mismatch;
+
+  /// No description provided for @pw_other_devices.
+  ///
+  /// In en, this message translates to:
+  /// **'You will be signed out on your other devices.'**
+  String get pw_other_devices;
+
+  /// No description provided for @linked_accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked accounts'**
+  String get linked_accounts;
+
+  /// No description provided for @link.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get link;
+
+  /// No description provided for @linked.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked'**
+  String get linked;
+
+  /// No description provided for @unlink.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get unlink;
+
+  /// No description provided for @unlink_t.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink {provider}?'**
+  String unlink_t(String provider);
+
+  /// No description provided for @unlink_text.
+  ///
+  /// In en, this message translates to:
+  /// **'You can then no longer sign in to this account with {provider}.'**
+  String unlink_text(String provider);
+
+  /// No description provided for @linked_elsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is already linked to another toban account.'**
+  String get linked_elsewhere;
 }
 
 class _AppLocalizationsDelegate

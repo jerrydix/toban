@@ -405,4 +405,69 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get save => 'Αποθήκευση';
+
+  @override
+  String get profile => 'Προφίλ';
+
+  @override
+  String get name => 'Όνομα';
+
+  @override
+  String get picture_add => 'Προσθήκη φωτογραφίας';
+
+  @override
+  String get picture_choose => 'Αλλαγή φωτογραφίας';
+
+  @override
+  String get picture_remove => 'Αφαίρεση';
+
+  @override
+  String get picture_unusable => 'Αυτή η εικόνα δεν μπορεί να χρησιμοποιηθεί.';
+
+  @override
+  String get change_pw => 'Αλλαγή κωδικού πρόσβασης';
+
+  @override
+  String get pw_current => 'Τρέχων κωδικός πρόσβασης';
+
+  @override
+  String get pw_new => 'Νέος κωδικός πρόσβασης';
+
+  @override
+  String get pw_repeat => 'Επανάληψη νέου κωδικού';
+
+  @override
+  String get pw_wrong => 'Ο τρέχων κωδικός πρόσβασης είναι λάθος.';
+
+  @override
+  String get pw_mismatch => 'Οι κωδικοί δεν ταιριάζουν.';
+
+  @override
+  String get pw_other_devices => 'Θα αποσυνδεθείτε από τις άλλες συσκευές σας.';
+
+  @override
+  String get linked_accounts => 'Συνδεδεμένοι λογαριασμοί';
+
+  @override
+  String get link => 'Σύνδεση';
+
+  @override
+  String get linked => 'Συνδεδεμένο';
+
+  @override
+  String get unlink => 'Αποσύνδεση';
+
+  @override
+  String unlink_t(String provider) {
+    return 'Αποσύνδεση από $provider;';
+  }
+
+  @override
+  String unlink_text(String provider) {
+    return 'Δεν θα μπορείτε πλέον να συνδέεστε σε αυτόν τον λογαριασμό με $provider.';
+  }
+
+  @override
+  String get linked_elsewhere =>
+      'Αυτός ο λογαριασμός είναι ήδη συνδεδεμένος με άλλον λογαριασμό toban.';
 }

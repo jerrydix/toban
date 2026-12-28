@@ -403,4 +403,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get save => 'Save';
+
+  @override
+  String get profile => 'Profile';
+
+  @override
+  String get name => 'Name';
+
+  @override
+  String get picture_add => 'Add photo';
+
+  @override
+  String get picture_choose => 'Change photo';
+
+  @override
+  String get picture_remove => 'Remove';
+
+  @override
+  String get picture_unusable => 'This picture cannot be used.';
+
+  @override
+  String get change_pw => 'Change password';
+
+  @override
+  String get pw_current => 'Current password';
+
+  @override
+  String get pw_new => 'New password';
+
+  @override
+  String get pw_repeat => 'Repeat new password';
+
+  @override
+  String get pw_wrong => 'The current password is wrong.';
+
+  @override
+  String get pw_mismatch => 'The passwords do not match.';
+
+  @override
+  String get pw_other_devices =>
+      'You will be signed out on your other devices.';
+
+  @override
+  String get linked_accounts => 'Linked accounts';
+
+  @override
+  String get link => 'Link';
+
+  @override
+  String get linked => 'Linked';
+
+  @override
+  String get unlink => 'Unlink';
+
+  @override
+  String unlink_t(String provider) {
+    return 'Unlink $provider?';
+  }
+
+  @override
+  String unlink_text(String provider) {
+    return 'You can then no longer sign in to this account with $provider.';
+  }
+
+  @override
+  String get linked_elsewhere =>
+      'This account is already linked to another toban account.';
 }

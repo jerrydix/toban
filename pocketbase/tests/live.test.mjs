@@ -116,6 +116,7 @@ describe('behind a proxy', () => {
 describe('a forgotten password', () => {
   it('is reset with the link in the mail, from anywhere', async () => {
     const me = await server.user('Me');
+    await server.admin.edit('users', me.id, { hasPassword: false });
     const visitor = '198.51.100.20';
     assert.equal((await from(visitor, 'POST', '/api/collections/users/request-password-reset',
       { email: me.email })).status, 204);
@@ -131,8 +132,9 @@ describe('a forgotten password', () => {
     const password = 'a-new-password';
     assert.equal((await from(visitor, 'POST', '/api/collections/users/confirm-password-reset',
       { token: link[1], password, passwordConfirm: password })).status, 204);
-    assert.equal((await from(visitor, 'POST', LOGIN,
-      { identity: me.email, password })).status, 200);
+    const { status, body } = await from(visitor, 'POST', LOGIN, { identity: me.email, password });
+    // From now on there is one that can be changed in the app.
+    assert.deepEqual([status, body.record.hasPassword], [200, true]);
   });
 });
 

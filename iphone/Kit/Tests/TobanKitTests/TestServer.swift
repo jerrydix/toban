@@ -84,13 +84,18 @@ final class TestServer {
     }
 
     /// The app on a phone that has never been used.
-    func phone(vault: any Storage = MemoryStorage(), copy: any Storage = MemoryStorage()) -> Session {
-        Session(server: Server(url: url), vault: vault, copy: copy)
+    func phone(
+        vault: any Storage = MemoryStorage(), copy: any Storage = MemoryStorage(),
+        picture: any Storage = MemoryStorage()
+    ) -> Session {
+        Session(server: Server(url: url), vault: vault, copy: copy, picture: picture)
     }
 
     /// The app on somebody's own phone, signed in to a new account.
-    func person(_ name: String, vault: any Storage = MemoryStorage()) async throws -> Session {
-        let session = phone(vault: vault)
+    func person(
+        _ name: String, vault: any Storage = MemoryStorage(), picture: any Storage = MemoryStorage()
+    ) async throws -> Session {
+        let session = phone(vault: vault, picture: picture)
         try await session.signUp(
             name: name, email: "\(UUID().uuidString.lowercased())@example.com", password: password)
         return session

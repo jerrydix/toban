@@ -41,13 +41,14 @@ async function visit(from = 'app') {
   return { back, state, verifier: method.codeVerifier };
 }
 
-const handIn = (code, verifier, extra = {}) => server.anonymous.send('POST',
+const handIn = (code, verifier, extra = {}, user = server.anonymous) => user.send('POST',
   '/api/collections/users/auth-with-oauth2',
   { provider: 'oidc', code, codeVerifier: verifier, redirectURL: returnTo, ...extra });
 
-async function signIn() {
+/** As [user], who is signed in already, this links the provider to them. */
+async function signIn(user) {
   const { back, verifier } = await visit();
-  return handIn(new URL(back).searchParams.get('code'), verifier);
+  return handIn(new URL(back).searchParams.get('code'), verifier, {}, user);
 }
 
 describe('the way back', () => {
@@ -129,6 +130,29 @@ describe('signing in with a provider', () => {
     // Where they were signed in already, that ends as well.
     assert.equal((await squatter.get('users', squatter.id)).status, 401);
   });
+  it('nobody is offered to change a password they never had', async () => {
+    const hasPassword = async (id) => (await server.admin.get('users', id)).body.hasPassword;
+    const { body } = await signIn();
+    assert.equal(body.record.hasPassword, false);
+    assert.equal((await signIn()).body.record.hasPassword, false);
+    // One they set in the dashboard counts, and stays with the next sign-in.
+    await server.admin.edit('users', body.record.id,
+      { password: 'another-one', passwordConfirm: 'another-one' });
+    assert.equal((await signIn()).body.record.hasPassword, true);
+
+    // PocketBase replaces the one of somebody who never confirmed the address.
+    const squatter = await server.user();
+    assert.equal(await hasPassword(squatter.id), true);
+    provider.person = { ...PERSON, sub: 'owner', email: squatter.email };
+    assert.equal((await signIn()).body.record.hasPassword, false);
+    assert.equal(await hasPassword(squatter.id), false);
+
+    // And keeps it if they have.
+    const me = await server.user();
+    await server.admin.edit('users', me.id, { verified: true });
+    provider.person = { ...PERSON, sub: 'me', email: me.email };
+    assert.equal((await signIn()).body.record.hasPassword, true);
+  });
   it('an answer is good once, and only for the device that asked', async () => {
     const { back, verifier } = await visit();
     const code = new URL(back).searchParams.get('code');
@@ -146,6 +170,62 @@ describe('signing in with a provider', () => {
     const { status, body } = await handIn(new URL(back).searchParams.get('code'), verifier,
       { createData: { wg } });
     assert.ok(status !== 200 || body.record.wg === '', JSON.stringify(body));
+  });
+});
+
+describe('linking a provider to an account', () => {
+  const links = async (user) => (await user.list('_externalAuths')).body.items;
+  const passwordWorks = async (user) => (await server.anonymous.send('POST',
+    '/api/collections/users/auth-with-password',
+    { identity: user.email, password: server.PASSWORD })).status === 200;
+
+  it('lets you sign in either way, whatever address the provider has', async () => {
+    const me = await server.user('Me');
+    assert.deepEqual(await links(me), []);
+    const { status, body } = await signIn(me);
+    assert.deepEqual([status, body.record.id], [200, me.id]);
+    assert.deepEqual([body.record.email, body.record.name], [me.email, 'Me']);
+    assert.deepEqual((await links(me)).map((l) => l.provider), ['oidc']);
+
+    for (let i = 0; i < 2; i++) assert.equal((await signIn()).body.record.id, me.id);
+    // Neither the password nor the other devices are any worse off.
+    assert.ok(await passwordWorks(me));
+    const { body: account } = await me.get('users', me.id);
+    assert.equal(account.hasPassword, true);
+    // Google cannot know whether this other address is theirs.
+    assert.equal(account.verified, false);
+  });
+  it('does not work twice, and leads into nobody else\'s account', async () => {
+    const [a, b] = [await server.user('Ann'), await server.user('Ben')];
+    await signIn(a);
+    const { status, body } = await signIn(b);
+    assert.deepEqual([status, body], [409, { result: 'linked_elsewhere' }]);
+    assert.deepEqual(await links(b), []);
+    // Ann does not notice any of it.
+    assert.equal((await a.get('users', a.id)).status, 200);
+    assert.ok(await passwordWorks(a));
+  });
+  it('can be undone, by nobody else', async () => {
+    const [a, b] = [await server.user(), await server.user()];
+    await signIn(a);
+    const [link] = await links(a);
+    assert.deepEqual(await links(b), []);
+    assert.equal((await b.remove('_externalAuths', link.id)).status, 404);
+    assert.equal((await a.remove('_externalAuths', link.id)).status, 204);
+    assert.deepEqual(await links(a), []);
+    assert.notEqual((await signIn()).body.record.id, a.id);
+  });
+  it('gives a stranger no way into the account of whoever owns the address', async () => {
+    const stranger = await server.user('Stranger');
+    const theirs = provider.person;
+    await signIn(stranger);
+    provider.person = { ...PERSON, sub: 'the-owner', email: stranger.email };
+    const { body } = await signIn();
+    assert.equal(body.record.id, stranger.id);
+    provider.person = theirs;
+    assert.notEqual((await signIn()).body.record.id, stranger.id);
+    assert.ok(!await passwordWorks(stranger));
+    assert.equal((await stranger.get('users', stranger.id)).status, 401);
   });
 });
 

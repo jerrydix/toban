@@ -122,7 +122,7 @@ void main() {
     expect(await WgRepository.remembered(bob, bobs), isNotNull);
     await pumpApp(tester);
     await waitFor(tester, find.byType(DashboardView));
-    await tester.tap(find.byIcon(Icons.settings));
+    await tester.tap(find.byTooltip(loc.settings));
     await waitFor(tester, find.byType(Settings));
     await tester.tap(find.text(loc.logout));
     await waitFor(tester, find.byType(AlertDialog));
@@ -156,7 +156,7 @@ void main() {
     expectOnRoot(tester);
     expect(find.text(loc.garbage), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.settings));
+    await tester.tap(find.byTooltip(loc.settings));
     await waitFor(tester, find.text(loc.leave_wg));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text(loc.leave_wg));
@@ -271,7 +271,7 @@ void main() {
     await WgRepository.join(wg);
     await pumpApp(tester);
     await waitFor(tester, find.byType(DashboardView));
-    await tester.tap(find.byIcon(Icons.settings));
+    await tester.tap(find.byTooltip(loc.settings));
     await waitFor(tester, find.byType(Settings));
     await tester.scrollUntilVisible(find.text(loc.algo_rotating), 200,
         scrollable: find.descendant(

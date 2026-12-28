@@ -10,6 +10,7 @@ import 'package:chores/user_auth/pages/login.dart';
 import 'package:chores/user_auth/pages/signup.dart';
 import 'package:chores/user_auth/widgets/auth_button.dart';
 import 'package:chores/user_auth/wrapper.dart';
+import 'package:chores/views/profile.dart';
 import 'package:chores/views/wg_selection.dart';
 import 'package:chores/widgets/dashboard_view.dart';
 import 'package:flutter/material.dart';
@@ -58,6 +59,15 @@ void main() {
     addTearDown(() => tester.pumpWidget(const SizedBox()));
   }
 
+  Future<void> pumpProfile(WidgetTester tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: ProfilePage(),
+    ));
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+  }
+
   Finder message(String text) => find.widgetWithText(SnackBar, text);
 
   Future<void> press(WidgetTester tester, String name) async {
@@ -101,7 +111,8 @@ void main() {
     await pumpApp(tester);
     await press(tester, 'House login');
     await waitFor(tester, find.byType(DashboardView));
-    expect(Session.current, (id: ann.id, name: 'Ann', wgId: wg));
+    final account = Session.current!;
+    expect((account.id, account.name, account.wgId), (ann.id, 'Ann', wg));
   });
 
   testWidgets('coming back without signing in is not an error',
@@ -146,7 +157,7 @@ void main() {
   group('on the web', () {
     /// Presses the button and leaves the page. Returns the address the app is
     /// opened with afterwards.
-    Future<Uri> leave(WidgetTester tester) async {
+    Future<Uri> leave(WidgetTester tester, {bool toLink = false}) async {
       final left = Completer<Uri>();
       useBrowser(tester, (url) {
         // What a browser would have asked for; a phone is all we have here.
@@ -156,8 +167,15 @@ void main() {
         }));
         return Completer<Uri>().future;
       });
-      await pumpApp(tester);
-      await press(tester, 'House login');
+      if (toLink) {
+        await pumpProfile(tester);
+        await waitFor(tester, find.text(loc.link));
+        await tester.tap(find.text(loc.link));
+        await tester.pump();
+      } else {
+        await pumpApp(tester);
+        await press(tester, 'House login');
+      }
       await until(() => left.isCompleted, 'leaving the page');
       final answer = await follow(await left.future);
       expect(answer.origin, server.url);
@@ -175,6 +193,36 @@ void main() {
       await waitFor(tester, find.byType(WGSelection));
       expect(Session.current!.name, 'Pat');
       expect(Session.answer, isNull);
+    });
+
+    testWidgets('linking goes on where it was started', (tester) async {
+      final me = await server.signUp('Ann');
+      Session.answer = await leave(tester, toLink: true);
+      await pumpApp(tester);
+      await waitFor(tester, find.byType(ProfilePage));
+      await waitFor(tester, find.text(loc.unlink));
+      expect(Session.current!.id, me.id);
+      expect(await Session.linkedProviders(), {'oidc'});
+      expect(Session.answer, isNull);
+    });
+
+    testWidgets('an answer to somebody signed in is only for their own link',
+        (tester) async {
+      await server.signUp('Ann');
+      final toLink = await leave(tester, toLink: true);
+      // Somebody else signs in before the answer arrives.
+      Session.signOut();
+      await server.signUp('Ben');
+      for (final answer in [toLink, Uri.parse('/?state=app-made-up&code=x')]) {
+        Session.answer = answer;
+        await pumpApp(tester);
+        await waitFor(tester, find.byType(WGSelection));
+        await until(() => Session.answer == null, 'dropping the answer');
+        expect(find.byType(ProfilePage), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      }
+      expect(await Session.linkedProviders(), isEmpty);
     });
 
     testWidgets('an answer nobody here asked for is refused', (tester) async {
@@ -195,6 +243,43 @@ void main() {
       await waitFor(tester, message(loc.something_wrong));
       expect(Session.current, isNull);
     });
+  });
+
+  testWidgets('link and unlink on the profile page', (tester) async {
+    final me = await server.signUp('Ann');
+    useBrowser(tester, follow);
+    await pumpProfile(tester);
+    await waitFor(tester, find.text(loc.link));
+    await tester.tap(find.text(loc.link));
+    await waitFor(tester, find.text(loc.unlink));
+    expect((Session.current!.id, Session.current!.name), (me.id, 'Ann'));
+
+    await tester.tap(find.text(loc.unlink));
+    await waitFor(tester, find.text(loc.unlink_t('House login')));
+    await tester.tap(find.widgetWithText(TextButton, loc.unlink).last);
+    await waitFor(tester, find.text(loc.link));
+    expect(await Session.linkedProviders(), isEmpty);
+  });
+
+  testWidgets('what belongs to somebody else cannot be linked', (tester) async {
+    useBrowser(tester, follow);
+    await Session.signInWith('oidc');
+    // The only way in cannot be taken away.
+    expect(Session.current!.hasPassword, isFalse);
+    await pumpProfile(tester);
+    await waitFor(tester, find.text(loc.linked));
+    expect(find.text(loc.unlink), findsNothing);
+    expect(find.text(loc.change_pw), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    Session.signOut();
+    final me = await server.signUp('Ben');
+    await pumpProfile(tester);
+    await waitFor(tester, find.text(loc.link));
+    await tester.tap(find.text(loc.link));
+    await waitFor(tester, message(loc.linked_elsewhere));
+    expect(Session.current!.id, me.id);
+    expect(find.text(loc.link), findsOneWidget);
   });
 
   testWidgets('shows what the server offers, also once it is back',

@@ -8,7 +8,7 @@ import '../l10n/app_localizations.dart';
 class BarButton extends StatelessWidget {
   const BarButton.icon({
     super.key,
-    required IconData this.icon,
+    required Widget this.icon,
     required this.label,
     required this.onPressed,
   }) : raised = false;
@@ -20,9 +20,9 @@ class BarButton extends StatelessWidget {
     this.raised = false,
   }) : icon = null;
 
-  final IconData? icon;
+  final Widget? icon;
 
-  /// The text on it. With an [icon], what is read out instead.
+  /// The text on it. With an [icon], what it says when pointed at or read out.
   final String label;
   final VoidCallback onPressed;
 
@@ -32,7 +32,7 @@ class BarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (icon != null) {
-      return IconButton(onPressed: onPressed, icon: Icon(icon));
+      return IconButton(onPressed: onPressed, tooltip: label, icon: icon!);
     }
     if (raised) {
       return ElevatedButton(onPressed: onPressed, child: Text(label));
@@ -142,15 +142,17 @@ Future<bool> confirm(
   return confirmed ?? false;
 }
 
-/// Asks for an email address. Null if the user cancels.
-Future<String?> askForEmail(
+/// Asks for a line of text. Null if the user cancels.
+Future<String?> askForText(
   BuildContext context, {
   required String title,
-  required String message,
+  String? message,
+  required String hint,
   required String action,
+  String initial = '',
 }) async {
   final loc = AppLocalizations.of(context)!;
-  var email = '';
+  var text = initial;
   return showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
@@ -158,13 +160,17 @@ Future<String?> askForEmail(
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(message),
-          const SizedBox(height: 20),
-          TextField(
+          if (message != null) ...[
+            Text(message),
+            const SizedBox(height: 20),
+          ],
+          TextFormField(
             autofocus: true,
-            onChanged: (text) => email = text,
+            initialValue: initial,
+            onChanged: (value) => text = value,
+            onFieldSubmitted: (value) => Navigator.pop(context, value),
             decoration: InputDecoration(
-              hintText: loc.email,
+              hintText: hint,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -178,7 +184,7 @@ Future<String?> askForEmail(
           child: Text(loc.cancel),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(context, email),
+          onPressed: () => Navigator.pop(context, text),
           child: Text(action),
         ),
       ],

@@ -6,7 +6,8 @@ struct TobanApp: App {
     @State private var session = Session(
         server: Server(url: .server),
         vault: KeychainStorage(service: "toban", name: "session"),
-        copy: DefaultsStorage(key: "apartment"))
+        copy: DefaultsStorage(key: "apartment"),
+        picture: DefaultsStorage(key: "picture"))
     @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     var body: some Scene {
@@ -93,6 +94,12 @@ private struct HomePages: View {
         .task(id: home.isActive) { await Reminders.schedule(isActive: home.isActive) }
     }
 
+    private var settings: some View {
+        Button { showsSettings = true } label: { ProfilePicture(size: 40) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+    }
+
     private func page(@ViewBuilder _ content: () -> some View) -> some View {
         NavigationStack {
             Group {
@@ -105,8 +112,11 @@ private struct HomePages: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.page)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                if #available(iOS 26, *) {
+                    // The picture is the button, without glass around it.
+                    ToolbarItem(placement: .topBarTrailing) { settings }.sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) { settings }
                 }
             }
         }

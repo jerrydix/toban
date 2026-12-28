@@ -4,6 +4,7 @@ import 'package:chores/data/session.dart';
 import 'package:chores/data/wg_repository.dart';
 import 'package:chores/member_manager.dart';
 import 'package:chores/user_auth/pages/login.dart';
+import 'package:chores/views/profile.dart';
 import 'package:chores/views/wg_selection.dart';
 import 'package:chores/widgets/navigation_bar.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +33,18 @@ class _WrapperState extends State<Wrapper> {
     });
     _sync();
     Session.renew();
+    if (_account != null && Session.answer != null) _finishLinking();
+  }
+
+  /// Back from a provider while signed in: they were linking it on their
+  /// profile page, which goes on with it.
+  Future<void> _finishLinking() async {
+    if (!await Session.isLinking()) {
+      Session.answer = null; // nobody here asked for it
+    } else if (mounted) {
+      await Navigator.push(context,
+          MaterialPageRoute<void>(builder: (context) => const ProfilePage()));
+    }
   }
 
   @override
@@ -49,6 +62,9 @@ class _WrapperState extends State<Wrapper> {
       if (_account != null) {
         MemberManager.instance.reset();
         WgRepository.forget();
+        // The settings may still be open: it can happen at any time, for
+        // example after a new password was set on another device.
+        Navigator.of(context).popUntil((route) => route.isFirst);
       }
       _following?.cancel();
       _following = next == null ? null : Session.follow();

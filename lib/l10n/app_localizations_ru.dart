@@ -398,4 +398,70 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get save => 'Сохранить';
+
+  @override
+  String get profile => 'Профиль';
+
+  @override
+  String get name => 'Имя';
+
+  @override
+  String get picture_add => 'Добавить фото';
+
+  @override
+  String get picture_choose => 'Изменить фото';
+
+  @override
+  String get picture_remove => 'Удалить';
+
+  @override
+  String get picture_unusable => 'Это изображение нельзя использовать.';
+
+  @override
+  String get change_pw => 'Изменить пароль';
+
+  @override
+  String get pw_current => 'Текущий пароль';
+
+  @override
+  String get pw_new => 'Новый пароль';
+
+  @override
+  String get pw_repeat => 'Повторите новый пароль';
+
+  @override
+  String get pw_wrong => 'Текущий пароль неверен.';
+
+  @override
+  String get pw_mismatch => 'Пароли не совпадают.';
+
+  @override
+  String get pw_other_devices =>
+      'На других устройствах вы выйдете из аккаунта.';
+
+  @override
+  String get linked_accounts => 'Привязанные аккаунты';
+
+  @override
+  String get link => 'Привязать';
+
+  @override
+  String get linked => 'Привязан';
+
+  @override
+  String get unlink => 'Отвязать';
+
+  @override
+  String unlink_t(String provider) {
+    return 'Отвязать $provider?';
+  }
+
+  @override
+  String unlink_text(String provider) {
+    return 'Вы больше не сможете входить в этот аккаунт через $provider.';
+  }
+
+  @override
+  String get linked_elsewhere =>
+      'Этот аккаунт уже привязан к другому аккаунту toban.';
 }

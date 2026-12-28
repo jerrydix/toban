@@ -50,10 +50,11 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _resetPassword() async {
     final showError = messageTo(context);
     final loc = AppLocalizations.of(context)!;
-    final email = await askForEmail(
+    final email = await askForText(
       context,
       title: loc.reset_pw,
       message: loc.reset_pw_t,
+      hint: loc.email,
       action: loc.reset_pw_b,
     );
     if (email == null) return;

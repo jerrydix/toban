@@ -59,6 +59,72 @@ onRecordCreate((e) => {
   e.next();
 }, "users");
 
+// Housemates cannot read the account, so they see a copy of the name. Both
+// change, or neither.
+onRecordUpdate((e) => {
+  e.record.set("name", e.record.getString("name").trim());
+  const app = e.app;
+  app.runInTransaction((tx) => {
+    e.app = tx;
+    e.next();
+    const [member] = tx.findAllRecords("members", $dbx.hashExp({ user: e.record.id }));
+    const name = e.record.getString("name");
+    if (member && member.getString("name") !== name) {
+      member.set("name", name);
+      tx.save(member);
+    }
+  });
+  e.app = app;
+}, "users");
+
+// `hasPassword` says whether there is a password that somebody knows. These are
+// all the ways to get one, or to lose it.
+onRecordCreateRequest((e) => {
+  e.record.set("hasPassword", e.requestInfo().context !== "oauth2");
+  e.next();
+}, "users");
+
+onRecordUpdateRequest((e) => {
+  if (e.requestInfo().body.password) e.record.set("hasPassword", true);
+  e.next();
+}, "users");
+
+onRecordConfirmPasswordResetRequest((e) => {
+  e.record.set("hasPassword", true);
+  e.next();
+}, "users");
+
+// Signing in with Google or the like. Somebody who is signed in already links it
+// to their account, and can use either from then on.
+onRecordAuthWithOAuth2Request((e) => {
+  const { record } = e;
+  if (record && e.auth) {
+    // PocketBase would sign them in to the account that has it.
+    if (record.id !== e.auth.id) return e.json(409, { result: "linked_elsewhere" });
+    return e.next();
+  }
+  if (!record || record.verified()) return e.next();
+
+  // Nobody has confirmed the address of this account. PocketBase then replaces
+  // the password and signs out all devices: they may be a stranger's, who signed
+  // up with that address before its owner came along.
+  const isLinked = e.app.countRecords("_externalAuths", $dbx.hashExp({
+    recordRef: record.id, provider: e.providerName, providerId: e.oAuth2User.id,
+  })) > 0;
+  if (!isLinked || record.email() === e.oAuth2User.email) {
+    record.set("hasPassword", false);
+    return e.next();
+  }
+  // Not here, though: only the user can have linked it. It looks confirmed for
+  // as long as this takes, which is not saved.
+  record.setVerified(true);
+  try {
+    return e.next();
+  } finally {
+    record.setVerified(false);
+  }
+}, "users");
+
 // Deleting an account, say from the dashboard, frees its slot and takes an
 // empty WG with it, exactly as leaving does.
 onRecordDelete((e) => {

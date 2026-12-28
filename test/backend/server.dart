@@ -174,6 +174,7 @@ class TestServer {
   Future<void> openApp() async {
     MemberManager.instance.reset();
     await connectBackend(url: url);
+    await Session.rememberPicture();
   }
 
   /// Somebody using the app on their own device.

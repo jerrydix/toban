@@ -4,10 +4,30 @@ import Observation
 public struct Account: Codable, Equatable, Sendable {
     public let id: String
     public let name: String
+    public let email: String
+
+    /// Whether there is a password to change. Whoever came through Google or
+    /// the like has none.
+    public let hasPassword: Bool
+
+    /// What the server calls the file. A new picture has a new name.
+    fileprivate let picture: String
 
     /// The apartment they live in.
     public var wgID: String? { wg.isEmpty ? nil : wg }
     fileprivate var wg: String
+
+    public init(from decoder: any Decoder) throws {
+        let record = try decoder.container(keyedBy: CodingKeys.self)
+        id = try record.decode(String.self, forKey: .id)
+        name = try record.decode(String.self, forKey: .name)
+        wg = try record.decode(String.self, forKey: .wg)
+        // Not there yet in what older versions have left on the phone. That must
+        // not sign anybody out.
+        email = try record.decodeIfPresent(String.self, forKey: .email) ?? ""
+        hasPassword = try record.decodeIfPresent(Bool.self, forKey: .hasPassword) ?? false
+        picture = try record.decodeIfPresent(String.self, forKey: .picture) ?? ""
+    }
 }
 
 /// Somebody else who can vouch for a user, like Google. `id` is what the server
@@ -27,33 +47,52 @@ public final class Session {
     /// Nil while nobody is signed in.
     public private(set) var account: Account?
 
+    /// The user's picture, if they have chosen one.
+    public var picture: Data? { shown?.data }
+
+    /// The picture on this phone, which can be an older one than `account` says
+    /// until the new one has arrived.
+    private var shown: Picture?
+
     @ObservationIgnored public let server: Server
     @ObservationIgnored private let vault: any Storage
 
-    /// The copy of the user's apartment, which goes when they do.
+    /// The copies of the user's apartment and picture, which go when they do.
     @ObservationIgnored let copy: any Storage
+    @ObservationIgnored private let pictureCopy: any Storage
 
     private struct Pass: Codable {
         let token: String
         let record: Account
     }
 
-    public init(server: Server, vault: any Storage, copy: any Storage) {
+    private struct Picture: Codable {
+        let file: String
+        let data: Data
+    }
+
+    public init(server: Server, vault: any Storage, copy: any Storage, picture: any Storage) {
         self.server = server
         self.vault = vault
         self.copy = copy
+        pictureCopy = picture
         if let data = vault.read(), let pass = try? JSONDecoder().decode(Pass.self, from: data),
             Self.end(of: pass.token) > .now
         {
             server.token = pass.token
             account = pass.record
+            shown = picture.read().flatMap { try? JSONDecoder().decode(Picture.self, from: $0) }
         }
+        // Finds out whether the session is really over, and ends it here too.
+        server.tokenRefused = { [weak self] in Task { await self?.renew() } }
     }
 
     // MARK: Signing in and out
 
     public func signIn(email: String, password: String) async throws {
-        try await enter("auth-with-password", ["identity": email, "password": password])
+        // Anonymous: after a new password the server turns down anything that
+        // comes with the old token, even this.
+        try await enter("auth-with-password", ["identity": email, "password": password], isAnonymous: true)
     }
 
     /// Creates an account and signs in with it. The server fills in a missing
@@ -95,7 +134,11 @@ public final class Session {
     /// Signs in with `provider`. `visit` shows its page to the user and returns
     /// the address they come back with. Throws a `CancellationError` when they
     /// change their mind.
+    ///
+    /// If somebody is signed in, this links the provider to their account, and
+    /// they can use either from then on.
     public func signIn(with provider: Provider, visit: (URL) async throws -> URL) async throws {
+        let user = account?.id
         guard let method = try await methods().first(where: { $0.name == provider.id }) else {
             throw SignInRefused()
         }
@@ -120,23 +163,111 @@ public final class Session {
         // that is not theirs.
         guard value("state") == state else { throw SignInRefused() }
         if value("error") == "access_denied" { throw CancellationError() }
-        guard let code = value("code") else { throw SignInRefused() }
+        // Nor may it end up in another account than the one it was meant for.
+        guard let code = value("code"), account?.id == user else { throw SignInRefused() }
         try await enter("auth-with-oauth2", [
             "provider": provider.id, "code": code, "codeVerifier": method.codeVerifier,
             "redirectURL": returnURL,
         ])
     }
 
-    private func enter(_ way: String, _ proof: [String: String]) async throws {
-        let data = try await server.send("POST", "api/collections/users/\(way)", body: proof)
+    private func enter(_ way: String, _ proof: [String: String], isAnonymous: Bool = false) async throws {
+        let data = try await server.send(
+            "POST", "api/collections/users/\(way)", body: proof, isAnonymous: isAnonymous)
         keep(try JSONDecoder().decode(Pass.self, from: data))
     }
 
     public func signOut() {
         vault.write(nil)
         copy.write(nil)
+        show(nil)
         server.token = nil
         account = nil
+    }
+
+    // MARK: The user's own account
+
+    /// Flatmates see the new name as well.
+    public func rename(to name: String) async throws {
+        try await edit(["name": name])
+    }
+
+    /// Changes the picture to `jpeg`, or removes it.
+    public func setPicture(_ jpeg: Data?) async throws {
+        guard let account else { return }
+        guard let jpeg else {
+            try await edit(["picture": String?.none])
+            return show(nil)
+        }
+        let answer = try await server.upload(jpeg, as: "picture", to: "users", account.id)
+        let record = try JSONDecoder().decode(Account.self, from: answer)
+        guard record.id == self.account?.id else { return }
+        show(Picture(file: record.picture, data: jpeg))
+        update(record)
+    }
+
+    /// The time in which this phone's token is no longer valid, but a new one is
+    /// on its way.
+    @ObservationIgnored private var isChangingPassword = false
+
+    /// Signs out all other devices, as they only know the old password.
+    public func changePassword(from old: String, to new: String) async throws {
+        guard let account else { return }
+        isChangingPassword = true
+        defer { isChangingPassword = false }
+        try await server.update(
+            "users", account.id, ["oldPassword": old, "password": new, "passwordConfirm": new])
+        // The server has signed out this phone as well.
+        do { try await signIn(email: account.email, password: new) } catch { signOut() }
+        server.live.refresh()
+    }
+
+    private struct Link: Decodable { let id: String, provider: String }
+
+    private func links() async throws -> [Link] {
+        guard let account else { return [] }
+        return try await server.records("_externalAuths", filter: "recordRef = \"\(account.id)\"")
+    }
+
+    /// The ids of the providers the user can sign in with.
+    public func linkedProviders() async throws -> Set<String> {
+        Set(try await links().map(\.provider))
+    }
+
+    public func unlink(_ provider: Provider) async throws {
+        for link in try await links() where link.provider == provider.id {
+            try await server.send("DELETE", "api/collections/_externalAuths/records/\(link.id)")
+        }
+    }
+
+    private func edit(_ changes: any Encodable) async throws {
+        guard let account else { return }
+        let answer = try await server.update("users", account.id, changes)
+        update(try JSONDecoder().decode(Account.self, from: answer))
+    }
+
+    /// Gets the picture that `account` names, unless it is here already. Without
+    /// a connection the old one stays until the next try.
+    private func loadPicture() async {
+        guard let account, account.picture != shown?.file ?? "" else { return }
+        guard !account.picture.isEmpty else { return show(nil) }
+        struct Key: Decodable { let token: String }
+        do {
+            // Nobody else gets to see it, so opening the file takes a key.
+            let key = try JSONDecoder().decode(
+                Key.self, from: await server.send("POST", "api/files/token"))
+            let data = try await server.send(
+                "GET", "api/files/users/\(account.id)/\(account.picture)",
+                query: [URLQueryItem(name: "token", value: key.token)])
+            // They may have signed out or chosen another one in the meantime.
+            guard self.account?.id == account.id, self.account?.picture == account.picture else { return }
+            show(Picture(file: account.picture, data: data))
+        } catch {}
+    }
+
+    private func show(_ picture: Picture?) {
+        pictureCopy.write(picture.flatMap { try? JSONEncoder().encode($0) })
+        shown = picture
     }
 
     // MARK: Staying up to date
@@ -151,7 +282,7 @@ public final class Session {
             // Not if they have signed out in the meantime.
             if server.token == token { keep(try JSONDecoder().decode(Pass.self, from: data)) }
         } catch let error as ServerError where error.status == 401 && error.isGenuine {
-            if server.token == token { signOut() }
+            if server.token == token, !isChangingPassword { signOut() }
         } catch {}  // Without a connection, what is on the phone stays valid.
     }
 
@@ -161,6 +292,7 @@ public final class Session {
         guard let id = account?.id else { return }
         for await _ in server.live.changes(of: "users/\(id)") {
             try? await refresh()
+            await loadPicture()
         }
     }
 
@@ -221,14 +353,19 @@ public final class Session {
 /// The provider did not vouch for the user, or nobody here asked it to.
 struct SignInRefused: Error {}
 
-/// Why signing in or signing up did not work.
+/// Why signing in, or changing how to, did not work.
 public enum SignInProblem: Sendable {
-    case noConnection, wrongLogin, emailTaken, emailInvalid, passwordShort, somethingWrong
+    case noConnection, wrongLogin, wrongPassword, emailTaken, emailInvalid, passwordShort
+    case linkedElsewhere, somethingWrong
 
     public init(_ error: any Error) {
         self = .somethingWrong
         if isUnreachable(error) {
             self = .noConnection
+        } else if (error as? ServerError)?.result == "linked_elsewhere" {
+            self = .linkedElsewhere
+        } else if (error as? ServerError)?.fields["oldPassword"] != nil {
+            self = .wrongPassword
         } else if let error = error as? ServerError, !error.path.hasSuffix("/auth-with-oauth2") {
             // (There is no form to correct after signing in with a provider.)
             switch (error.fields["email"], error.fields["password"], error.fields["identity"]) {

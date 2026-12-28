@@ -101,8 +101,9 @@ On an iPhone it replaces the one that is installed, see
 ## Sign-in providers
 
 The app shows a button for every provider that is switched on in the dashboard:
-Collections → `users` → settings (cogwheel) → Options → OAuth2. Each needs a
-client ID and a secret, which you get by registering the app with the provider.
+Collections → `users` → settings (cogwheel) → Options → OAuth2. Whoever is signed
+in can also link them to their account, on the profile page. Each needs a client
+ID and a secret, which you get by registering the app with the provider.
 The secrets stay in the database; never put them in this repo.
 
 They all ask for a return address (also called callback or redirect). It is

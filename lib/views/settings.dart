@@ -3,6 +3,7 @@ import 'package:chores/data/session.dart';
 import 'package:chores/utils/notification_list.dart';
 import 'package:chores/data/userprefs.dart';
 import 'package:chores/utils/chore_assigner.dart';
+import 'package:chores/views/profile.dart';
 import 'package:chores/views/role_task_settings.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -208,6 +209,30 @@ class _SettingsState extends State<Settings> {
     setState(() {});
   }
 
+  /// Who is signed in. Leads to where they can change that.
+  Widget _profileTile() => StreamBuilder<void>(
+        stream: Session.changes,
+        builder: (context, _) {
+          final account = Session.current;
+          return ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            leading: const ProfilePicture(size: 56),
+            title: Text(account?.name ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge),
+            subtitle: Text(account?.email ?? '',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                    builder: (context) => const ProfilePage())),
+          );
+        },
+      );
+
   /// A row that shows what is currently chosen, and lets the user pick something
   /// else.
   SettingsTile _choiceTile<T>({
@@ -296,6 +321,7 @@ class _SettingsState extends State<Settings> {
           darkTheme: settingsTheme,
           lightTheme: settingsTheme,
           sections: [
+            CustomSettingsSection(child: _profileTile()),
             _section(loc.options, [
               _switchTile(
                 icon: manager.active

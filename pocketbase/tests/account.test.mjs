@@ -7,6 +7,9 @@ let server;
 before(async () => { server = await startServer(); });
 after(() => server?.stop());
 
+// The smallest PNG there is.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
 const signUp = (body) => server.anonymous.add('users',
   { password: server.PASSWORD, passwordConfirm: server.PASSWORD, ...body });
 
@@ -30,6 +33,114 @@ describe('accounts', () => {
     const { meta } = (await server.admin.send('GET', '/api/settings')).body;
     assert.deepEqual([meta.appName, meta.senderName, meta.appURL, meta.senderAddress],
       ['toban', 'toban', 'https://toban.jeremydix.com', 'chores@jeremydix.com']);
+  });
+});
+
+describe('your name', () => {
+  it('housemates see the new one, right away', async () => {
+    const [a, b] = [await server.user('Ann'), await server.user('Ben')];
+    const wg = await household(a, b);
+    const live = await listen(server.url, b, ['members/*']);
+    const { status, body } = await a.edit('users', a.id, { name: '  Anna ' });
+    assert.deepEqual([status, body.name], [200, 'Anna']);
+    await until(() => live.events.some((e) => e.record.name === 'Anna'), 'the new name');
+    assert.deepEqual((await server.members(wg)).map((m) => m.name), ['Anna', 'Ben']);
+    live.close();
+  });
+  it('cannot be empty, and then nothing changes', async () => {
+    const a = await server.user('Ann');
+    const wg = await household(a);
+    for (const name of ['', '   ', 'x'.repeat(256)]) {
+      const { status, body } = await a.edit('users', a.id, { name });
+      assert.equal(status, 400);
+      assert.ok(body.data.name, JSON.stringify(body));
+    }
+    assert.equal((await a.get('users', a.id)).body.name, 'Ann');
+    assert.equal((await server.members(wg))[0].name, 'Ann');
+  });
+  it('changing something else leaves the housemates alone', async () => {
+    const a = await server.user('Ann');
+    const wg = await household(a);
+    const [before] = await server.members(wg);
+    await a.edit('users', a.id, { emailVisibility: false });
+    assert.equal((await server.members(wg))[0].updated, before.updated);
+  });
+});
+
+describe('your picture', () => {
+  const upload = (user, bytes, type = 'image/png') => {
+    const form = new FormData();
+    form.set('picture', new Blob([bytes], { type }), 'me.png');
+    return fetch(`${server.url}/api/collections/users/records/${user.id}`,
+      { method: 'PATCH', headers: { Authorization: user.token }, body: form });
+  };
+  const open = async (owner, file, viewer) => {
+    const token = viewer && (await viewer.send('POST', '/api/files/token')).body.token;
+    return fetch(`${server.url}/api/files/users/${owner.id}/${file}?token=${token ?? ''}`);
+  };
+
+  it('can be set, replaced and removed', async () => {
+    const a = await server.user();
+    const first = (await (await upload(a, PNG)).json()).picture;
+    assert.match(first, /\.png$/);
+    const shown = await open(a, first, a);
+    assert.equal(shown.status, 200);
+    assert.deepEqual(Buffer.from(await shown.arrayBuffer()), PNG);
+
+    const second = (await (await upload(a, PNG)).json()).picture;
+    assert.notEqual(second, first);
+    assert.equal((await open(a, first, a)).status, 404);
+    const { body } = await a.edit('users', a.id, { picture: null });
+    assert.equal(body.picture, '');
+    assert.equal((await open(a, second, a)).status, 404);
+  });
+  it('nobody else sees it, not even a housemate', async () => {
+    const [a, b] = [await server.user(), await server.user()];
+    await household(a, b);
+    const { picture } = await (await upload(a, PNG)).json();
+    assert.equal((await open(a, picture, a)).status, 200);
+    assert.equal((await open(a, picture, b)).status, 404);
+    assert.equal((await open(a, picture)).status, 404);
+  });
+  it('has to be a picture, and a small one', async () => {
+    const a = await server.user();
+    assert.equal((await upload(a, '<svg onload="alert(1)"></svg>')).status, 400);
+    assert.equal((await upload(a, Buffer.concat([PNG, Buffer.alloc(2 ** 21)]))).status, 400);
+    assert.equal((await a.get('users', a.id)).body.picture, '');
+  });
+  it('nobody else can change it', async () => {
+    const [a, b] = [await server.user(), await server.user()];
+    assert.equal((await upload({ id: a.id, token: b.token }, PNG)).status, 404);
+  });
+});
+
+describe('your password', () => {
+  const change = (user, oldPassword, password) => user.edit('users', user.id,
+    { oldPassword, password, passwordConfirm: password });
+  const signIn = async (identity, password) => (await server.anonymous.send('POST',
+    '/api/collections/users/auth-with-password', { identity, password })).status;
+
+  it('changes with the old one, and signs out everywhere', async () => {
+    const a = await server.user();
+    assert.equal((await change(a, server.PASSWORD, 'another-one')).status, 200);
+    assert.equal(await signIn(a.email, 'another-one'), 200);
+    assert.equal(await signIn(a.email, server.PASSWORD), 400);
+    assert.equal((await a.send('POST', '/api/collections/users/auth-refresh')).status, 401);
+  });
+  it('says what is wrong', async () => {
+    const a = await server.user();
+    assert.equal((await change(a, 'wrong', 'another-one')).body.data.oldPassword.code,
+      'validation_invalid_old_password');
+    assert.equal((await change(a, server.PASSWORD, 'short')).body.data.password.code,
+      'validation_min_text_constraint');
+    assert.equal((await a.edit('users', a.id,
+      { password: 'another-one', passwordConfirm: 'another-one' })).status, 400);
+    assert.equal(await signIn(a.email, server.PASSWORD), 200);
+  });
+  it('whether there is one is for the server to say', async () => {
+    const a = await server.user();
+    assert.equal((await a.get('users', a.id)).body.hasPassword, true);
+    assert.equal((await a.edit('users', a.id, { hasPassword: false })).status, 404);
   });
 });
 
