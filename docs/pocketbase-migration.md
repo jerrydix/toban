@@ -2,9 +2,9 @@
 
 The app was called Chores until 28 December 2026.
 
-Written 27 December 2026. **Status: phases 1, 2 and 4 are done, 3 and 5
-are written**, on the branch `pocketbase`. The server runs at `toban.jeremydix.com`,
-still empty. The live app still runs on Firebase.
+Written 27 December 2026. **Status: phases 1 to 5 are done**, on the
+branch `pocketbase`. The server runs at `toban.jeremydix.com`, without the real
+data so far. The live app still runs on Firebase. Next is phase 6, the switch.
 
 ## Goal
 
@@ -106,7 +106,7 @@ is not touched.
 
 **Done when** the app flow tests pass with email sign-in.
 
-### 3. Sign-in (written, not yet tried with the real providers)
+### 3. Sign-in (done)
 
 - The server decides which buttons appear, so a provider can be switched on
   without an app update. How: [pocketbase/README.md](../pocketbase/README.md).
@@ -157,7 +157,7 @@ Tried on 27 and 28 December 2026. The WGs in use arrived the same, including the
 rota. What differed were leftovers: members whose account no longer exists, or
 who had left, and WGs nobody lives in any more.
 
-### 5. Server (running, not yet tried with a test WG)
+### 5. Server (done)
 
 How to set it up, update it and restore a backup:
 [pocketbase/README.md](../pocketbase/README.md#on-a-server).
@@ -173,36 +173,35 @@ How to set it up, update it and restore a backup:
   addresses (`ADMIN_IPS`), not by blocking that path.
 - Rate limit on, backup every night. Restoring one was tried, on an empty server
   and inside the container.
-- Still open: where the second copy of the backups goes, and which provider sends
-  the mail. The domain can only receive mail so far.
+- Resend sends the mail.
+- Still open: where the second copy of the backups goes.
 
 **Done when** a test build runs for a few days against the server with a test WG.
 
 ### 6. Switch
 
-> **Careful:** every push to `main` patches the installed 2.3.0+6 app. If the
-> branch is merged before the pipeline is changed, those phones get code that
-> their installed version cannot run. The merge must also remove that patch step
-> or point it at the new release.
+Kept short, because hardly anybody uses the app at the moment: Firestore stays
+writable, and the old app gets no notice. What people still do in it after the
+import does not arrive on the new server.
 
-1. Make Firestore read-only, so nothing is lost during the move.
-2. Export, import and compare, see
+1. Import the data on the server and compare, see
    [pocketbase/import/README.md](../pocketbase/import/README.md#for-real).
    `--replace` empties the server of what was tried on it.
-3. Patch the old app one last time: a page saying where to get the new version.
-4. Release 3.0.0 for Android and iOS, then merge. On the server, change `TAG` to
-   `latest` and update.
-5. Send the APK to everyone. It installs over the old app.
+2. Release 3.0.0 with Shorebird. It installs over the old app.
+3. Merge into `main`. From then on every push to `main` patches 3.0.0, no longer
+   2.3.0, which could not run the new code. The web app is no longer sent to
+   Firebase Hosting, where it would look for its server in the wrong place.
+4. On the server, change `TAG` to `latest` and update.
 
-**Way back:** make Firestore writable again, patch the notice away and point the
-address back to Firebase. Only ticks made since the switch are lost.
+**Way back:** the old app and the old website keep working on Firebase until
+phase 7.
 
-### 7. Clean up, about four weeks later
+### 7. Clean up, once the new app has proved itself
 
 - Remove `firebase.json`, `firestore.rules` and `firestore-tests/`. The live app
   still needs them until then.
 - Remove the import: what that is stands at the top of its README.
-- Remove the Firebase deploy step and its secret from GitHub.
+- Remove `.env.template`, and from GitHub the secrets for Firebase.
 - Delete the Firebase project last. That also deletes its Google sign-in client,
   so the new server must use a Google client from a **separate** project.
 

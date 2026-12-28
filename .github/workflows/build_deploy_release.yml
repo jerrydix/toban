@@ -1,4 +1,4 @@
-name: Build and Release
+name: Patch App
 
 on:
   push:
@@ -8,18 +8,13 @@ on:
 
 env:
   SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
-  WEB_API_KEY: ${{ secrets.WEB_API_KEY }}
-  ANDROID_API_KEY: ${{ secrets.ANDROID_API_KEY }}
-  IOS_API_KEY: ${{ secrets.IOS_API_KEY }}
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  # Android and web are separate jobs on purpose: a patch failure used to take
-  # the web deploy down with it, which is why the hosted app sat four months
-  # behind main while the patch step was red.
+  # The web app comes with the server image, see server.yml.
   patch_android:
     name: 🐦 Patch Android
     runs-on: ubuntu-latest
@@ -49,8 +44,8 @@ jobs:
           cache: true
 
       - name: 🚀 Shorebird Patch
-        # Same gate as the web deploy: a pull request must not ship its code
-        # to everyone's phone before it is merged.
+        # A pull request must not ship its code to everyone's phone before it
+        # is merged.
         if: github.event_name == 'push'
         id: shorebird-patch
         uses: shorebirdtech/shorebird-patch@v0
@@ -58,7 +53,7 @@ jobs:
           # Pinning the release skips the extra build shorebird otherwise runs
           # just to guess which release to patch (452s in run #132, on whatever
           # Flutter is newest that day). Bump this when you cut a new release.
-          args: --release-version=2.3.0+6 --track=stable --allow-native-diffs -- --no-tree-shake-icons
+          args: --release-version=3.0.0+7 --track=stable --allow-native-diffs -- --no-tree-shake-icons
           platform: android
 
       - name: 📝 Output Patch Version
@@ -78,32 +73,3 @@ jobs:
       #tag: v0.1.${{ github.run_number }}
       #name: Chores v0.1.${{ github.run_number }}
       #token: ${{ secrets.TOKEN }}
-
-  deploy_web:
-    name: 🌐 Deploy Web
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: 📚 Git Checkout
-        uses: actions/checkout@v5
-
-      - name: 📚 Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: "3.41.9"
-
-      - name: 📚 Flutter Pub Get
-        run: flutter pub get
-
-      - name: 📚 Build Web Version
-        run: tool/build_web.sh
-
-      - name: 🚀 Deploy to Firebase Hosting
-        if: github.event_name == 'push'
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CHORES_4725C }}
-          channelId: live
-          projectId: chores-4725c
