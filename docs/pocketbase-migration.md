@@ -1,7 +1,9 @@
-# Moving Chores from Firebase to PocketBase
+# Moving Toban from Firebase to PocketBase
+
+The app was called Chores until 28 December 2026.
 
 Written 27 December 2026. **Status: phases 1 and 2 are done, 3 to 5 are
-written**, on the branch `pocketbase`. The server runs at `chores.jeremydix.com`,
+written**, on the branch `pocketbase`. The server runs at `toban.jeremydix.com`,
 still empty. The live app still runs on Firebase.
 
 ## Goal
@@ -26,7 +28,7 @@ Afterwards nothing in the app or the pipeline uses Firebase.
 
 | Question | Answer |
 |---|---|
-| Address | `https://chores.jeremydix.com`, for both the web app and the backend. Goes to the new server right away: nobody uses the web app at the moment, and the old one stays at `chores-4725c.web.app` |
+| Address | `https://toban.jeremydix.com` (at first `chores.jeremydix.com`), for both the web app and the backend. Goes to the new server right away: nobody uses the web app at the moment, and the old one stays at `chores-4725c.web.app` |
 | Existing accounts and WGs | All move over |
 | Sign-in | Email, Google, GitHub and OIDC. Apple stays off: it needs the paid developer membership |
 | Mail | Password resets come from `chores@jeremydix.com` |
@@ -63,12 +65,12 @@ transaction on the server.
 
 | Call | Does |
 |---|---|
-| `POST /api/chores/wgs` | Creates a WG, or reports that the name is taken |
-| `POST /api/chores/wgs/{id}/join` | Takes the lowest free slot; says joined, full or missing |
-| `POST /api/chores/leave` | Leaves, and deletes the WG when it is empty |
-| `POST /api/chores/ticks` | Changes only the ticks sent, so housemates don't overwrite each other |
-| `POST /api/chores/roles` | Saves roles. The app sends the old name of anything renamed, so its tick is kept |
-| `POST /api/chores/week` | Clears the ticks once when a new week starts |
+| `POST /api/toban/wgs` | Creates a WG, or reports that the name is taken |
+| `POST /api/toban/wgs/{id}/join` | Takes the lowest free slot; says joined, full or missing |
+| `POST /api/toban/leave` | Leaves, and deletes the WG when it is empty |
+| `POST /api/toban/ticks` | Changes only the ticks sent, so housemates don't overwrite each other |
+| `POST /api/toban/roles` | Saves roles. The app sends the old name of anything renamed, so its tick is kept |
+| `POST /api/toban/week` | Clears the ticks once when a new week starts |
 
 ## Phases
 
@@ -108,7 +110,7 @@ is not touched.
 
 - The server decides which buttons appear, so a provider can be switched on
   without an app update. How: [pocketbase/README.md](../pocketbase/README.md).
-- Every provider sends people back to one address, `/api/chores/signed-in` on
+- Every provider sends people back to one address, `/api/toban/signed-in` on
   our server, which passes them on to the web app or into the phone app.
 - Web: the page itself goes to the provider and comes back. Not PocketBase's
   popup, which Safari blocks.
@@ -158,7 +160,7 @@ How to set it up, update it and restore a backup:
 
 - One Docker image: PocketBase, `pb_migrations`, `pb_hooks` and the web app.
   GitHub tests and builds it after every push to `pocketbase` or `main`.
-- Runs under `chores.jeremydix.com` from the start. The installed phone apps do
+- Runs under its final address from the start. The installed phone apps do
   not notice: they talk to Firebase directly.
 - PocketBase behind the reverse proxy with HTTPS. It trusts the visitor's address
   the proxy passes on. Otherwise its rate limit treats everybody as one user.

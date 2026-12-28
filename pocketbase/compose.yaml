@@ -1,4 +1,4 @@
-# Runs Chores on a server. How: README.md, "On a server".
+# Runs Toban on a server. How: README.md, "On a server".
 name: chores
 services:
   chores:

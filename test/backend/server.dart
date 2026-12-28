@@ -182,7 +182,7 @@ class Other {
 
   Future<Map<String, dynamic>> call(String path,
           [Map<String, dynamic> body = const {}]) =>
-      client.send<Map<String, dynamic>>('/api/chores/$path',
+      client.send<Map<String, dynamic>>('/api/toban/$path',
           method: 'POST', body: body);
 
   Future<String> create(String name, List<Map<String, dynamic>> roles) async =>

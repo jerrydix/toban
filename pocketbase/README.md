@@ -1,6 +1,6 @@
 # Backend
 
-PocketBase with the collections, access rules and server functions of Chores.
+PocketBase with the collections, access rules and server functions of Toban.
 Why and how we get there: [docs/pocketbase-migration.md](../docs/pocketbase-migration.md).
 
 | | |
@@ -89,7 +89,7 @@ the list, then restore. Works on a new, empty server too: do steps 1 and 2 first
 The administrator is the one from the backup afterwards.
 
 **Try the phone app** before it is released. On Android the test
-version is an app of its own, "Chores Test". On an iPhone it replaces the real
+version is an app of its own, "Toban Test". On an iPhone it replaces the real
 one until that is installed again.
 
 ```bash
@@ -111,7 +111,7 @@ They all ask for a return address (also called callback or redirect). It is
 always the same, and **not** the one PocketBase's own guide mentions:
 
 ```
-https://chores.jeremydix.com/api/chores/signed-in
+https://toban.jeremydix.com/api/toban/signed-in
 ```
 
 | | Where to register | Good to know |
@@ -125,7 +125,7 @@ in with it. Google and GitHub do. An OIDC server has to send the claim
 `email_verified: true`, which some only do once told to.
 
 Apple does not work yet: it sends its answer as a form, which
-`/api/chores/signed-in` does not accept.
+`/api/toban/signed-in` does not accept.
 
 To try a sign-in without any of them, start `node pocketbase/tests/provider.mjs`
 and switch on OIDC in your local dashboard, with PKCE, the client from the top of

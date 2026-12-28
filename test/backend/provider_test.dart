@@ -248,7 +248,7 @@ void main() {
       await expectLater(Session.signInWith(id), throwsA(anything));
       expect(opened!.queryParameters, containsPair('prompt', 'select_account'));
       expect(opened!.queryParameters,
-          containsPair('redirect_uri', '${server.url}/api/chores/signed-in'));
+          containsPair('redirect_uri', '${server.url}/api/toban/signed-in'));
     }
   });
 }

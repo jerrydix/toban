@@ -3,32 +3,32 @@
 // The addresses the app calls. PocketBase runs every handler on its own, cut
 // off from the rest of this file, so each one loads wg.js for itself.
 
-routerAdd("POST", "/api/chores/wgs", (e) => {
+routerAdd("POST", "/api/toban/wgs", (e) => {
   const { reply, create } = require(`${__hooks}/wg.js`);
   return reply(e, create);
 }, $apis.requireAuth("users"));
 
-routerAdd("POST", "/api/chores/wgs/{id}/join", (e) => {
+routerAdd("POST", "/api/toban/wgs/{id}/join", (e) => {
   const { reply, join } = require(`${__hooks}/wg.js`);
   return reply(e, join);
 }, $apis.requireAuth("users"));
 
-routerAdd("POST", "/api/chores/leave", (e) => {
+routerAdd("POST", "/api/toban/leave", (e) => {
   const { reply, leave } = require(`${__hooks}/wg.js`);
   return reply(e, leave);
 }, $apis.requireAuth("users"));
 
-routerAdd("POST", "/api/chores/ticks", (e) => {
+routerAdd("POST", "/api/toban/ticks", (e) => {
   const { reply, saveTicks } = require(`${__hooks}/wg.js`);
   return reply(e, saveTicks);
 }, $apis.requireAuth("users"));
 
-routerAdd("POST", "/api/chores/roles", (e) => {
+routerAdd("POST", "/api/toban/roles", (e) => {
   const { reply, saveRoles } = require(`${__hooks}/wg.js`);
   return reply(e, saveRoles);
 }, $apis.requireAuth("users"));
 
-routerAdd("POST", "/api/chores/week", (e) => {
+routerAdd("POST", "/api/toban/week", (e) => {
   const { reply, startWeek } = require(`${__hooks}/wg.js`);
   return reply(e, startWeek);
 }, $apis.requireAuth("users"));
@@ -39,7 +39,7 @@ routerAdd("POST", "/api/chores/week", (e) => {
 //
 // Only ever leads to these two places, so it cannot be used to send somebody's
 // answer elsewhere. The app checks that it asked for the answer it gets.
-routerAdd("GET", "/api/chores/signed-in", (e) => {
+routerAdd("GET", "/api/toban/signed-in", (e) => {
   const sent = e.request.url.query();
   const answer = ["code", "state", "error"]
     .filter((key) => sent.get(key))

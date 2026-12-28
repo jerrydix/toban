@@ -93,9 +93,11 @@ flutter_native_splash:
 flutter_icons:
   android: true
   ios: true
-  image_path: "assets/logo.png"
+  image_path: "docs/logo/icon.png"
   adaptive_icon_foreground: "assets/logo_adaptive_a.png"
-  adaptive_icon_background: "#333b3f"
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_monochrome: "assets/logo_adaptive_transparent_a.png"
+  adaptive_icon_background: "#fff4e4"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

@@ -90,7 +90,7 @@ function addMember(tx, user, wgId, slot) {
   tx.save(user);
 }
 
-/** POST /api/chores/wgs { name, week, roles } */
+/** POST /api/toban/wgs { name, week, roles } */
 function create(tx, user, body) {
   if (find(tx, "members", { user: user.id }).length) {
     return [409, { result: "already_in_wg" }];
@@ -118,7 +118,7 @@ function create(tx, user, body) {
   return [200, { result: "created", id: wg.id }];
 }
 
-/** POST /api/chores/wgs/{id}/join */
+/** POST /api/toban/wgs/{id}/join */
 function join(tx, user, _body, e) {
   const wgId = e.request.pathValue("id");
   const wg = find(tx, "wgs", { id: wgId })[0];
@@ -158,7 +158,7 @@ function removeMember(tx, userId) {
   }
 }
 
-/** POST /api/chores/leave */
+/** POST /api/toban/leave */
 function leave(tx, user) {
   removeMember(tx, user.id);
   // Loaded again: deleting the WG has already cleared the field.
@@ -171,7 +171,7 @@ function leave(tx, user) {
 }
 
 /**
- * POST /api/chores/ticks { ticks: { role: { chore: done } } }
+ * POST /api/toban/ticks { ticks: { role: { chore: done } } }
  *
  * Changes just the ticks sent. Chores that were renamed or removed in the
  * meantime are skipped, so they do not come back to life.
@@ -196,7 +196,7 @@ function saveTicks(tx, user, body) {
   return [200, { ticks }];
 }
 
-/** POST /api/chores/roles { roles }, see readRoles for renames. */
+/** POST /api/toban/roles { roles }, see readRoles for renames. */
 function saveRoles(tx, user, body) {
   const plan = planOf(tx, user);
   if (!plan) return NO_WG;
@@ -209,7 +209,7 @@ function saveRoles(tx, user, body) {
 }
 
 /**
- * POST /api/chores/week { week }
+ * POST /api/toban/week { week }
  *
  * Every phone calls this when it notices a new week. The first one clears the
  * ticks, the others get what has been ticked since.

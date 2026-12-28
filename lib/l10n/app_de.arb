@@ -82,7 +82,7 @@
 
 
   "logout": "Ausloggen",
-  "logout_t": "Aus Chores ausloggen?",
+  "logout_t": "Aus Toban ausloggen?",
   "cw": "KW",
   "n_title": "Errinerung",
   "n_text": "Du hast noch Hausarbeiten zu erledigen.",
@@ -92,9 +92,9 @@
   "uname": "Benutzername",
   "email": "E-Mail",
   "pw": "Passwort",
-  "login": "In Chores Einloggen",
+  "login": "In Toban Einloggen",
   "login_b": "Einloggen",
-  "signup": "In Chores Registrieren",
+  "signup": "In Toban Registrieren",
   "signup_b": "Registrieren",
   "noAccount": "Noch keinen Account?",
   "haveAccount": "Besitzt du schon einen Account?",

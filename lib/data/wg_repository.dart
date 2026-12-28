@@ -40,7 +40,7 @@ class WgRepository {
   static Future<Map<String, dynamic>> _call(String path,
       [Map<String, dynamic> body = const {}]) async {
     try {
-      return await pb.send<Map<String, dynamic>>('/api/chores/$path',
+      return await pb.send<Map<String, dynamic>>('/api/toban/$path',
           method: 'POST', body: body);
     } on ClientException catch (e) {
       // This device is wrong about where the user lives. Put that right, and

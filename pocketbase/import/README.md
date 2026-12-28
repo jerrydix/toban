@@ -52,7 +52,7 @@ From then on, what people do in the old app no longer arrives here.
 3. Compare. This asks for the administrator's address and password:
 
    ```bash
-   dart run pocketbase/import/compare.dart https://chores.jeremydix.com
+   dart run pocketbase/import/compare.dart https://toban.jeremydix.com
    ```
 
 4. Delete the key file and `pocketbase/import/data`. Delete the key itself too,

@@ -89,7 +89,7 @@ export async function startServer({ env = {}, dir: existing } = {}) {
       return this.send('PATCH', `${this.records(collection)}/${id}`, body);
     },
     remove(collection, id) { return this.send('DELETE', `${this.records(collection)}/${id}`); },
-    call(path, body = {}) { return this.send('POST', `/api/chores/${path}`, body); },
+    call(path, body = {}) { return this.send('POST', `/api/toban/${path}`, body); },
   });
 
   const signIn = async (collection, identity) => {

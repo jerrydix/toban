@@ -13,7 +13,7 @@ const _givenUrl = String.fromEnvironment('BACKEND_URL');
 /// `flutter run --dart-define=BACKEND_URL=http://127.0.0.1:8090`
 String get backendUrl {
   if (_givenUrl.isNotEmpty) return _givenUrl;
-  return kIsWeb ? Uri.base.origin : 'https://chores.jeremydix.com';
+  return kIsWeb ? Uri.base.origin : 'https://toban.jeremydix.com';
 }
 
 /// The connection to the server. Ready once [connectBackend] has finished.

@@ -81,7 +81,7 @@ export async function startProvider({ port = 0, person = null, returnTo } = {}) 
 
   /** Switches this provider on, as is done in the dashboard for a real one. */
   provider.connect = async (admin, serverUrl, { name = 'oidc', displayName = 'Test' } = {}) => {
-    provider.returnTo = `${serverUrl}/api/chores/signed-in`;
+    provider.returnTo = `${serverUrl}/api/toban/signed-in`;
     const { status, body } = await admin.send('PATCH', '/api/collections/users', {
       oauth2: {
         enabled: true,
@@ -109,7 +109,7 @@ export async function startProvider({ port = 0, person = null, returnTo } = {}) 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const provider = await startProvider({
     port: 8091,
-    returnTo: 'http://127.0.0.1:8090/api/chores/signed-in',
+    returnTo: 'http://127.0.0.1:8090/api/toban/signed-in',
     person: { sub: 'test-1', email: 'test@example.com', email_verified: true, name: 'Test Person' },
   });
   console.log(`Signs everybody in as test@example.com at ${provider.url}`);

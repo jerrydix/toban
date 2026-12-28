@@ -67,7 +67,7 @@ class Session {
 
   // Entered at every provider as the place to send people back to.
   static String get _returnUrl =>
-      pb.buildURL('/api/chores/signed-in').toString();
+      pb.buildURL('/api/toban/signed-in').toString();
   static const _attemptKey = 'sign_in_attempt';
 
   /// Sends the user to [provider] and signs in with the answer. Throws

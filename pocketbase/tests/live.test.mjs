@@ -53,7 +53,7 @@ function startMailServer() {
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'chores-live-'));
   mkdirSync(join(dir, 'web'));
-  writeFileSync(join(dir, 'web/index.html'), '<title>Chores</title>');
+  writeFileSync(join(dir, 'web/index.html'), '<title>Toban</title>');
   writeFileSync(join(dir, 'web/main.dart.wasm'), Buffer.alloc(100_000, 'chores'));
   server = await startServer({
     env: {
@@ -121,7 +121,7 @@ describe('a forgotten password', () => {
       { email: me.email })).status, 204);
     const mail = await until(() => mails.find((m) => m.includes(me.email)), 'the mail');
     const text = mail.replace(/=\r?\n/g, '').replace(/=3D/g, '=');
-    assert.match(text, /^From: .*Chores.*<chores@jeremydix\.com>/m);
+    assert.match(text, /^From: .*Toban.*<chores@jeremydix\.com>/m);
     const link = text.match(/https:\/\/[^"\s]*confirm-password-reset\/([\w.-]+)/);
     assert.ok(link?.[0].startsWith(`${APP_URL}/_/#/`), link?.[0] ?? text);
 
@@ -160,10 +160,10 @@ describe('the web app', () => {
     assert.equal(again.body.length, 0);
   });
   it('does not get in the way of the rest', async () => {
-    assert.match((await load('/?code=1&state=web-1')).body.toString(), /Chores/);
+    assert.match((await load('/?code=1&state=web-1')).body.toString(), /Toban/);
     assert.equal((await load('/api/health')).status, 200);
     assert.equal((await load('/api/nothing')).status, 404);
-    assert.equal((await load('/api/chores/signed-in?state=web-1&code=2')).headers.location,
+    assert.equal((await load('/api/toban/signed-in?state=web-1&code=2')).headers.location,
       '/?code=2&state=web-1');
     assert.match((await load('/_/')).body.toString(), /PocketBase/);
   });

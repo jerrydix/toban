@@ -361,7 +361,7 @@ class _SettingsState extends State<Settings> {
             width: 55,
             height: 55,
           ),
-          applicationName: 'Chores',
+          applicationName: 'Toban',
           applicationVersion: kAppVersion,
           children: <Widget>[
             RichText(

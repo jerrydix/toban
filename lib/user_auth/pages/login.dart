@@ -121,14 +121,10 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(28),
-                    child: Image.asset(
-                      "assets/logo.png",
-                      width: 125,
-                      height: 125,
-                      fit: BoxFit.cover,
-                    ),
+                  Image.asset(
+                    "assets/logo.png",
+                    width: 125,
+                    height: 125,
                   ),
                   const SizedBox(
                     height: 30,

@@ -11,7 +11,7 @@ const PERSON = { sub: '1', email: 'pat@example.com', email_verified: true, name:
 let server, provider, returnTo;
 before(async () => {
   [server, provider] = await Promise.all([startServer(), startProvider()]);
-  returnTo = `${server.url}/api/chores/signed-in`;
+  returnTo = `${server.url}/api/toban/signed-in`;
   await provider.connect(server.admin, server.url);
 });
 after(() => Promise.all([server?.stop(), provider?.stop()]));

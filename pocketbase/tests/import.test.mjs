@@ -415,7 +415,7 @@ describe('signing in afterwards', () => {
     assert.equal(body.record.id, newId(uid('Ann')));
     assert.equal(body.record.email, 'ann@example.com');
     // Leaving saves the account, which does not work without an address.
-    const ann = await fetch(`${server.url}/api/chores/leave`,
+    const ann = await fetch(`${server.url}/api/toban/leave`,
       { method: 'POST', headers: { Authorization: body.token } });
     assert.equal(ann.status, 200);
   });

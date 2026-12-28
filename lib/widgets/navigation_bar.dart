@@ -123,7 +123,7 @@ class _NavBarState extends State<NavBar> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(14)),
       ),
-      title: const Text("Chores"),
+      title: const Text("Toban"),
       actions: <Widget>[
         IconButton(onPressed: openSettings, icon: const Icon(Icons.settings)),
       ],

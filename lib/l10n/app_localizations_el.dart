@@ -244,7 +244,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get logout => 'Αποσύνδεση';
 
   @override
-  String get logout_t => 'Αποσύνδεση από Chores;';
+  String get logout_t => 'Αποσύνδεση από Toban;';
 
   @override
   String get cw => 'ευδομάδα';
@@ -274,13 +274,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get pw => 'Κωδικός πρόσβασης';
 
   @override
-  String get login => 'Σύνδεση στο Chores';
+  String get login => 'Σύνδεση στο Toban';
 
   @override
   String get login_b => 'Σύνδεση';
 
   @override
-  String get signup => 'Εγγραφή στο Chores';
+  String get signup => 'Εγγραφή στο Toban';
 
   @override
   String get signup_b => 'Εγγραφή';

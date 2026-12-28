@@ -1,7 +1,7 @@
 // Checks that a server has everything that was exported from Firebase, and that
 // every WG gets the same rota as before for the next ten weeks.
 //
-//   dart run pocketbase/import/compare.dart https://chores.jeremydix.com
+//   dart run pocketbase/import/compare.dart https://toban.jeremydix.com
 //
 // Works out the old side the way the old app did, and shares nothing with the
 // import on purpose: the same mistake in both would go unnoticed.
@@ -221,7 +221,7 @@ Future<List<String>> compare(
 
 Future<void> main(List<String> args) async {
   if (args.isEmpty) {
-    stderr.writeln('Which server? For example https://chores.jeremydix.com');
+    stderr.writeln('Which server? For example https://toban.jeremydix.com');
     exit(1);
   }
   final file = args.length > 1
