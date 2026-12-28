@@ -4,6 +4,7 @@ import 'package:chores/utils/notification_list.dart';
 import 'package:chores/data/userprefs.dart';
 import 'package:chores/utils/chore_assigner.dart';
 import 'package:chores/views/role_task_settings.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:settings_ui/settings_ui.dart';
@@ -37,6 +38,30 @@ enum Themes { system, light, dark }
 enum Languages { en, de, ru, zh, el }
 
 enum AlgorithmChoice { rotating, fixed, random }
+
+/// The title of a row, with what is currently chosen at the end of it, or below
+/// it when both do not fit next to each other.
+class _TitleWithChoice extends StatelessWidget {
+  const _TitleWithChoice({required this.title, required this.choice});
+
+  final Widget title;
+  final Widget choice;
+
+  @override
+  Widget build(BuildContext context) => OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        spacing: 12,
+        overflowSpacing: 2,
+        children: [
+          title,
+          DefaultTextStyle.merge(
+            style: TextStyle(
+                color: SettingsTheme.of(context).themeData.trailingTextColor),
+            child: choice,
+          ),
+        ],
+      );
+}
 
 class _SettingsState extends State<Settings> {
   bool? currentNotificationValue;
@@ -820,30 +845,62 @@ class _SettingsState extends State<Settings> {
     setState(() {});
   }
 
+  bool get _onIPhone =>
+      !kIsWeb && Theme.of(context).platform == TargetPlatform.iOS;
+
+  /// A row that opens a dialog and shows what is currently chosen there.
+  SettingsTile _choiceTile({
+    required Widget? leading,
+    required String title,
+    required Widget? choice,
+    required VoidCallback onPressed,
+  }) {
+    // On iPhones the package gives the choice half of the row, cuts it off
+    // there, and puts the arrow right behind it instead of at the end.
+    final inTitle = _onIPhone && choice != null;
+    return SettingsTile.navigation(
+      leading: leading,
+      title: inTitle
+          ? _TitleWithChoice(title: Text(title), choice: choice)
+          : Text(title),
+      value: inTitle ? null : choice,
+      onPressed: (_) => onPressed(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     init();
+    final colors = Theme.of(context).colorScheme;
+    final settingsTheme = SettingsThemeData(
+      settingsListBackground: colors.surface,
+      settingsSectionBackground: colors.surfaceContainer,
+      // Android takes these from the colour scheme anyway, iPhones would get
+      // the greys of iOS.
+      settingsTileTextColor: colors.onSurface,
+      leadingIconsColor: colors.onSurfaceVariant,
+      trailingTextColor: colors.onSurfaceVariant,
+      tileHighlightColor: colors.secondaryContainer,
+      dividerColor: colors.outlineVariant,
+    );
+    final switchColor = _onIPhone ? colors.primary : null;
     return SelectionArea(child: Scaffold(
       appBar: AppBar(
         title: Text(AppLocalizations.of(context)!.settings),
         actions: <Widget>[
-          Container(
-            padding: const EdgeInsets.only(right: 10),
-            child: ElevatedButton(onPressed: () {
-              openLogoutDialog();
-            }, child: Text(AppLocalizations.of(context)!.logout)),
+          Padding(
+            // Ends the text where the cards below end.
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton(
+              onPressed: openLogoutDialog,
+              child: Text(AppLocalizations.of(context)!.logout),
+            ),
           ),
         ],
       ),
       body: SettingsList(
-        darkTheme: SettingsThemeData(
-          settingsListBackground: Theme.of(context).colorScheme.surface,
-          settingsSectionBackground: Theme.of(context).colorScheme.surfaceContainer,
-        ),
-        lightTheme: SettingsThemeData(
-          settingsListBackground: Theme.of(context).colorScheme.surface,
-          settingsSectionBackground: Theme.of(context).colorScheme.surfaceContainer,
-        ),
+        darkTheme: settingsTheme,
+        lightTheme: settingsTheme,
         sections: [
           SettingsSection(
             title: Title(
@@ -852,6 +909,7 @@ class _SettingsState extends State<Settings> {
             tiles: <SettingsTile>[
               SettingsTile.switchTile(
                 initialValue: currentActiveValue,
+                activeSwitchColor: switchColor,
                 leading: currentActiveIcon,
                 title: Text(AppLocalizations.of(context)!.active),
                 onToggle: (bool value) async {
@@ -870,24 +928,21 @@ class _SettingsState extends State<Settings> {
                   });
                 }
               ),
-              SettingsTile.navigation(
+              _choiceTile(
                 leading: currentThemeIcon,
-                title: Text(AppLocalizations.of(context)!.theme),
-                value: currentThemeValue,
-                onPressed: (context) {
-                  openThemeDialog();
-                },
+                title: AppLocalizations.of(context)!.theme,
+                choice: currentThemeValue,
+                onPressed: openThemeDialog,
               ),
-              SettingsTile.navigation(
+              _choiceTile(
                 leading: const Icon(Icons.language),
-                title: Text(AppLocalizations.of(context)!.language),
-                value: currentLanguageValue,
-                onPressed: (context) {
-                  openLanguageDialog();
-                },
+                title: AppLocalizations.of(context)!.language,
+                choice: currentLanguageValue,
+                onPressed: openLanguageDialog,
               ),
               SettingsTile.switchTile(
                 initialValue: currentNotificationValue,
+                activeSwitchColor: switchColor,
                 leading: currentNotificationStatus,
                 title: Text(AppLocalizations.of(context)!.notEnable),
                 onToggle: (bool value) async {
@@ -909,13 +964,11 @@ class _SettingsState extends State<Settings> {
                   });
                 },
               ),
-              SettingsTile.navigation(
-                title: Text(AppLocalizations.of(context)!.notInterval),
+              _choiceTile(
                 leading: const Icon(Icons.notifications),
-                value: currentIntervalValue,
-                onPressed: (context) {
-                  openIntervalDialog();
-                },
+                title: AppLocalizations.of(context)!.notInterval,
+                choice: currentIntervalValue,
+                onPressed: openIntervalDialog,
               ),
             ],
           ),
@@ -938,19 +991,17 @@ class _SettingsState extends State<Settings> {
                     openRoleTaskSettings();
                   },
                 ),
-                SettingsTile.navigation(
+                _choiceTile(
                   leading: const Icon(Icons.swap_horiz),
-                  title: Text(AppLocalizations.of(context)!.algo_settings),
-                  value: Text(_algorithm == null
+                  title: AppLocalizations.of(context)!.algo_settings,
+                  choice: Text(_algorithm == null
                       ? ''
                       : _algorithm == AlgorithmChoice.fixed
                           ? AppLocalizations.of(context)!.algo_fixed
                           : _algorithm == AlgorithmChoice.random
                               ? AppLocalizations.of(context)!.algo_random
                               : AppLocalizations.of(context)!.algo_rotating),
-                  onPressed: (context) {
-                    openAlgorithmDialog();
-                  },
+                  onPressed: openAlgorithmDialog,
                 )
               ]
           ),

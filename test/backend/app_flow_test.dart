@@ -306,7 +306,7 @@ void main() {
             role['name'] as String
         ];
 
-    Future<void> openEditor(WidgetTester tester) async {
+    Future<void> openEditor(WidgetTester tester, {bool wait = true}) async {
       await server.signUp('Ann');
       wg = (await WgRepository.create(
           name: unique('Flat'), week: thisWeek, roles: roles))!;
@@ -317,7 +317,7 @@ void main() {
         home: Scaffold(body: RoleTaskSettings()),
       ));
       addTearDown(() => tester.pumpWidget(const SizedBox()));
-      await waitFor(tester, find.text('R1'));
+      if (wait) await waitFor(tester, find.text('R1'));
     }
 
     Future<void> deleteFirstRole(WidgetTester tester) async {
@@ -327,6 +327,18 @@ void main() {
           of: find.byType(AlertDialog), matching: find.byType(TextButton).last));
       await waitFor(tester, find.text('R1'), gone: true);
     }
+
+    testWidgets('has its button in place from the start', (tester) async {
+      await openEditor(tester, wait: false);
+      final button = find.byIcon(Icons.menu);
+      final places = <Offset>[];
+      for (var i = 0; i < 200 && places.length < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (button.evaluate().isNotEmpty) places.add(tester.getCenter(button));
+      }
+      expect(places, hasLength(30));
+      expect(places.toSet(), hasLength(1));
+    });
 
     testWidgets('saves what was changed', (tester) async {
       await openEditor(tester);

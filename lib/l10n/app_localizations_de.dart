@@ -30,10 +30,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get notEnable => 'Benachrichtigungen';
 
   @override
-  String get notInterval => 'Benachrichtigungsinterval';
+  String get notInterval => 'Benachrichtigungsintervall';
 
   @override
-  String get sys => 'Systemstandart';
+  String get sys => 'Systemstandard';
 
   @override
   String get dark => 'Dunkel';

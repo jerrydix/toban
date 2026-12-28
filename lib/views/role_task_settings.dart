@@ -294,6 +294,9 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
         },
       ),
       floatingActionButtonLocation: ExpandableFab.location,
+      // The button only appears once the roles are there. It spans the whole
+      // page, so the usual zoom would make it fly across.
+      floatingActionButtonAnimator: FloatingActionButtonAnimator.noAnimation,
       floatingActionButton: ExpandableFab(
         distance: 70,
         type: ExpandableFabType.up,
