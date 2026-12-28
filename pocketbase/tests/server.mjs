@@ -35,6 +35,34 @@ export async function importFile(dir, file, ...flags) {
   return { status: code, output };
 }
 
+/** Runs PocketBase on a free port. Returns once it is up. */
+async function serve(args, options) {
+  for (let ports = 1; ; ports++) {
+    const port = await freePort();
+    const url = `http://127.0.0.1:${port}`;
+    const child = spawn(binary,
+      ['serve', `--http=127.0.0.1:${port}`, '--automigrate=false', '--hooksWatch=false', ...args],
+      options);
+    let output = '';
+    let ended = false;
+    child.stdout.on('data', (d) => { output += d; });
+    child.stderr.on('data', (d) => { output += d; });
+    // Unlike "exit", this comes after everything it had to say.
+    child.once('close', () => { ended = true; });
+
+    for (let tries = 0; tries <= 100 && !ended; tries++) {
+      // Asking the port is not enough: another test's server would answer too.
+      if (output.includes(`Server started at ${url}`)) return { url, child };
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    child.kill();
+    // Somebody else can get the port before PocketBase does.
+    if (ports === 5 || !output.includes('address already in use')) {
+      throw new Error(`PocketBase did not start:\n${output}`);
+    }
+  }
+}
+
 /**
  * [env] is what compose.yaml would set. [dir] opens existing data, which is
  * left in place afterwards.
@@ -46,25 +74,7 @@ export async function startServer({ env = {}, dir: existing } = {}) {
   const args = optionsFor(dir);
   await promisify(execFile)(binary, ['superuser', 'upsert', ADMIN, PASSWORD, ...args], options);
 
-  const port = await freePort();
-  const url = `http://127.0.0.1:${port}`;
-  const child = spawn(binary,
-    ['serve', `--http=127.0.0.1:${port}`, '--automigrate=false', '--hooksWatch=false', ...args],
-    options);
-  let output = '';
-  child.stdout.on('data', (d) => { output += d; });
-  child.stderr.on('data', (d) => { output += d; });
-
-  for (let tries = 0; ; tries++) {
-    try {
-      if ((await fetch(`${url}/api/health`)).ok) break;
-    } catch { /* not up yet */ }
-    if (tries > 100 || child.exitCode !== null) {
-      child.kill();
-      throw new Error(`PocketBase did not start:\n${output}`);
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
+  const { url, child } = await serve(args, options);
 
   const client = (token) => ({
     token,

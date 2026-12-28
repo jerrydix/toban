@@ -5,7 +5,6 @@ import 'package:chores/data/backend.dart';
 import 'package:chores/data/session.dart';
 import 'package:chores/member_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:pocketbase/pocketbase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:week_of_year/date_week_extensions.dart';
@@ -47,11 +46,11 @@ Future<void> waitFor(WidgetTester tester, Finder finder,
 /// file. Run pocketbase/fetch.sh once to get it.
 class TestServer {
   final Directory _dir;
-  final int _port;
+  late int _port;
   Process? _process;
   late PocketBase admin;
 
-  TestServer._(this._dir, this._port);
+  TestServer._(this._dir);
 
   String get url => 'http://127.0.0.1:$_port';
 
@@ -67,12 +66,9 @@ class TestServer {
     // Widget tests answer every request with an error unless told otherwise.
     HttpOverrides.global = null;
     if (!File(_binary).existsSync()) fail('Run pocketbase/fetch.sh first');
-    final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final port = probe.port;
-    await probe.close();
 
     final server =
-        TestServer._(Directory.systemTemp.createTempSync('chores-app-'), port);
+        TestServer._(Directory.systemTemp.createTempSync('chores-app-'));
     if (firebase != null) {
       final file = File('${server._dir.path}/firebase.json')
         ..writeAsStringSync(jsonEncode(firebase));
@@ -83,7 +79,15 @@ class TestServer {
     final result = await Process.run(
         _binary, ['superuser', 'upsert', _admin, password, ...server._options]);
     if (result.exitCode != 0) fail('${result.stdout}${result.stderr}');
-    await server.resume();
+    for (var ports = 1;; ports++) {
+      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server._port = probe.port;
+      await probe.close();
+      final error = await server._serve();
+      if (error == null) break;
+      // Somebody else can get the port before PocketBase does.
+      if (ports == 5 || !error.contains('address already in use')) fail(error);
+    }
     server.admin = PocketBase(server.url);
     await server.admin
         .collection('_superusers')
@@ -91,7 +95,14 @@ class TestServer {
     return server;
   }
 
+  /// On the same port as before, which is the one the app knows.
   Future<void> resume() async {
+    final error = await _serve();
+    if (error != null) fail(error);
+  }
+
+  /// Returns once PocketBase is up, or with the reason why it is not.
+  Future<String?> _serve() async {
     final process = _process = await Process.start(_binary, [
       'serve',
       '--http=127.0.0.1:$_port',
@@ -100,17 +111,18 @@ class TestServer {
       ..._options,
     ]);
     final output = StringBuffer();
-    process.stdout.transform(utf8.decoder).listen(output.write);
-    process.stderr.transform(utf8.decoder).listen(output.write);
-    for (var i = 0;; i++) {
-      try {
-        await http.get(Uri.parse('$url/api/health'));
-        return;
-      } catch (_) {
-        if (i > 100) fail('PocketBase did not start:\n$output');
-      }
+    var ended = false;
+    Future.wait([
+      process.stdout.transform(utf8.decoder).forEach(output.write),
+      process.stderr.transform(utf8.decoder).forEach(output.write),
+    ]).then((_) => ended = true);
+    for (var i = 0; i <= 100 && !ended; i++) {
+      // Asking the port is not enough: another test's server would answer too.
+      if ('$output'.contains('Server started at $url')) return null;
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
+    process.kill();
+    return 'PocketBase did not start:\n$output';
   }
 
   /// Like an outage: the data is still there after [resume].
