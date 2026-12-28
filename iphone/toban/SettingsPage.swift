@@ -144,19 +144,13 @@ struct SettingsPage: View {
     }
 
     private var about: some View {
-        Section("About") {
-            LabeledContent("Version", value: version)
-            LabeledContent("Developer") { Text(verbatim: "Jeremy Dix") }
-            Link(destination: URL(string: "https://github.com/jerrydix")!) { Text(verbatim: "GitHub") }
-            Link(destination: URL(string: "https://chernogop.itch.io/")!) { Text(verbatim: "Itch.io") }
-            Link(destination: URL(string: "https://www.linkedin.com/in/jeremy-dix-805215235/")!) {
-                Text(verbatim: "LinkedIn")
+        Section {
+            NavigationLink {
+                AboutPage()
+            } label: {
+                Label("About", systemImage: "info.circle")
             }
         }
-    }
-
-    private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     private var language: String {
