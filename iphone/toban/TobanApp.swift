@@ -57,7 +57,8 @@ private struct StartPage: View {
             if session.account?.wgID == nil { await Reminders.schedule(isActive: false) }
         }
         .onChange(of: phase) {
-            // iOS cuts connections in the background without saying so.
+            // iOS cuts connections in the background without saying so. And the
+            // app stays there for days, so it may be a new week.
             if phase == .active { session.server.live.refresh() }
         }
     }
@@ -68,7 +69,6 @@ private struct HomePages: View {
     @Environment(Session.self) private var session
     @State private var home: Household
     @State private var showsSettings = false
-    @Environment(\.scenePhase) private var phase
 
     init(session: Session, wgID: String) {
         _home = State(initialValue: Household(session: session, wgID: wgID))
@@ -89,12 +89,8 @@ private struct HomePages: View {
             SettingsPage().environment(session).environment(home)
         }
         .environment(home)
-        .task { await home.load() }
+        .task { await home.follow() }
         .task(id: home.isActive) { await Reminders.schedule(isActive: home.isActive) }
-        .onChange(of: phase) {
-            // The app stays in memory for days, and it may be a new week.
-            if phase == .active { Task { await home.reload() } }
-        }
     }
 
     private func page(@ViewBuilder _ content: () -> some View) -> some View {

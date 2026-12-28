@@ -38,6 +38,15 @@ public final class Household {
     /// the wrong order.
     @ObservationIgnored private var saving: Task<Void, any Error>?
 
+    /// How many times loading has begun, and which of them is on the screen. A
+    /// slow one must not replace what a later one has brought.
+    @ObservationIgnored private var loads = 0
+    @ObservationIgnored private var shownLoad = 0
+
+    /// The week the server was last asked to start. Once is enough: if its
+    /// answer is another week, this phone's clock is the one that is wrong.
+    @ObservationIgnored private var startedWeek: Int?
+
     public init(session: Session, wgID: String) {
         self.session = session
         self.wgID = wgID
@@ -109,6 +118,13 @@ public final class Household {
 
     // MARK: Loading
 
+    /// Loads the apartment and keeps it up to date with what flatmates change,
+    /// until the task is cancelled.
+    public func follow() async {
+        // The server reports no other apartment than the user's own.
+        for await _ in session.server.live.changes(of: "wg_plans/*", "members/*") { await load() }
+    }
+
     /// The first load. Shows what this phone saw last while the current state is
     /// on its way, and keeps it if there is no connection.
     public func load() async {
@@ -121,6 +137,8 @@ public final class Household {
     /// Asks the server for the current state. The pages keep what they have if
     /// it does not answer.
     public func reload() async {
+        loads += 1
+        let load = loads
         do {
             var data: (plan: Plan, members: [Member])?
             // What was loaded while a change was on its way may or may not
@@ -134,13 +152,15 @@ public final class Household {
                 // the ticks for the first one and leaves them alone for the
                 // others.
                 let week = Week().number
-                if let plan = data?.plan, plan.week != week,
+                if let plan = data?.plan, plan.week != week, startedWeek != week,
                     let ticks = try? await save("week", ["week": week])
                 {
-                    data?.plan.week = week
+                    startedWeek = week
                     data?.plan.ticks = ticks
                 }
+                if startedWeek == week { data?.plan.week = week }
             } while waitedFor != saving
+            guard load > shownLoad else { return }
 
             guard let (plan, members) = data else {
                 // The apartment is gone, or the user left it on another phone.
@@ -149,6 +169,7 @@ public final class Household {
                 try await session.refresh()
                 throw ApartmentMissing()
             }
+            shownLoad = load
             show(plan, members)
             remember()
         } catch {

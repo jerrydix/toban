@@ -36,7 +36,7 @@ void main() {
     };
     var value = 1;
     final seen = <int>[];
-    final following = watch('things/*', () async => value).listen(seen.add);
+    final following = watch(['things/*'], () async => value).listen(seen.add);
     addTearDown(following.cancel);
 
     await until(() => server.subscribed.isNotEmpty, 'the second connection');
@@ -62,7 +62,7 @@ void main() {
     };
     var value = 1;
     final seen = <int>[];
-    final following = watch('things/*', () async => value).listen(seen.add);
+    final following = watch(['things/*'], () async => value).listen(seen.add);
     addTearDown(following.cancel);
 
     await until(() => server.subscribed.isNotEmpty, 'the second connection');
@@ -76,7 +76,7 @@ void main() {
   });
 
   test('connects again when a later subscription is turned down', () async {
-    final first = watch('things/*', () async => 1).listen((_) {});
+    final first = watch(['things/*'], () async => 1).listen((_) {});
     addTearDown(first.cancel);
     await until(() => server.subscribed.isNotEmpty, 'the connection');
 
@@ -88,7 +88,7 @@ void main() {
     };
     var value = 1;
     final seen = <int>[];
-    final second = watch('others/*', () async => value).listen(seen.add);
+    final second = watch(['others/*'], () async => value).listen(seen.add);
     addTearDown(second.cancel);
 
     await until(() => server.subscribed.length == 2, 'the second connection');

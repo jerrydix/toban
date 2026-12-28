@@ -15,6 +15,7 @@ class DashboardView extends StatefulWidget {
   final String username;
   final List<List<String>> otherRoles;
   final List<String> otherNames;
+  final List<String> otherUids;
   final bool active;
 
   const DashboardView({
@@ -24,6 +25,7 @@ class DashboardView extends StatefulWidget {
     required this.primaryRoles,
     required this.otherRoles,
     required this.otherNames,
+    required this.otherUids,
     required this.username,
     required this.active,
   });
@@ -326,6 +328,7 @@ class _DashboardViewState extends State<DashboardView> {
       edgeInsets: otherEdgeInsets,
       widths: otherWidths,
       titles: otherNames,
+      ids: widget.otherUids,
     );
   }
 

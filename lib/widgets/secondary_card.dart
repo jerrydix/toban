@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:animations/animations.dart';
 import 'checklist.dart';
 import 'navigation_bar.dart' as nav_bar;
-import 'package:simple_circular_progress_bar/simple_circular_progress_bar.dart';
+import 'ring.dart';
 
 class SecondaryCardData {
   final List<EdgeInsets> edgeInsets;
   final List<double> widths;
   final List<String> titles;
+
+  /// Tell the housemates apart: names are not unique.
+  final List<String> ids;
   final List<List<String>> roles;
   final List<List<ChecklistItem>> items;
   final bool householdHasChores;
 
-  const SecondaryCardData({required this.roles, required this.items, required this.householdHasChores, required this.edgeInsets, required this.widths, required this.titles});
+  const SecondaryCardData({required this.roles, required this.items, required this.householdHasChores, required this.edgeInsets, required this.widths, required this.titles, required this.ids});
 }
 
 class SecondaryCard extends StatefulWidget {
@@ -50,6 +53,7 @@ class _SecondaryCardState extends State<SecondaryCard> {
     return [
       for (int i = 0; i < data.titles.length; i++)
         _MemberCard(
+          key: ValueKey(data.ids[i]),
           name: data.titles[i],
           roles: data.roles[i],
           items: data.items[i],
@@ -73,6 +77,7 @@ class _MemberCard extends StatefulWidget {
   final double height;
 
   const _MemberCard({
+    super.key,
     required this.name,
     required this.roles,
     required this.items,
@@ -92,6 +97,25 @@ class _MemberCardState extends State<_MemberCard> {
   static const _inkHeadStart = Duration(milliseconds: 150);
 
   bool _opening = false;
+
+  /// What the opened page shows. That one is not below this card, so it does
+  /// not change along with it.
+  late final _shown = ValueNotifier(widget);
+
+  @override
+  void didUpdateWidget(_MemberCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The page cannot be marked for a rebuild in the middle of one.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _shown.value = widget;
+    });
+  }
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
 
   Future<void> _open(VoidCallback openContainer) async {
     // A second tap during the head start would open the page twice.
@@ -135,32 +159,27 @@ class _MemberCardState extends State<_MemberCard> {
               children: [
                 Text(widget.name),
                 const SizedBox(height: 10),
-                SimpleCircularProgressBar(
-                  // The bar only looks at its values when it is created, so
-                  // new ones need a new bar.
-                  key: ValueKey((done, items.length)),
-                  backColor: colors.outline,
-                  progressColors: [colors.primary],
-                  mergeMode: true,
+                Ring(
+                  value: done,
+                  max: items.length,
                   size: 50,
-                  progressStrokeWidth: 5,
-                  backStrokeWidth: 5,
-                  // Guard against 0/0 when a member has no tasks
-                  maxValue: items.isEmpty ? 1 : items.length.toDouble(),
-                  animationDuration: 4,
-                  fullProgressColor: colors.tertiary,
-                  onGetText: (_) => Text("$done/${items.length}"),
-                  valueNotifier: ValueNotifier(done.toDouble()),
+                  strokeWidth: 5,
+                  color: colors.primary,
+                  fullColor: colors.tertiary,
+                  backColor: colors.outline,
                 ),
               ],
             ),
           ),
         ),
-        openBuilder: (context, _) => ChecklistPage(
-          title: widget.name,
-          roles: widget.roles,
-          items: items,
-          householdHasChores: widget.householdHasChores,
+        openBuilder: (context, _) => ValueListenableBuilder(
+          valueListenable: _shown,
+          builder: (context, shown, _) => ChecklistPage(
+            title: shown.name,
+            roles: shown.roles,
+            items: shown.items,
+            householdHasChores: shown.householdHasChores,
+          ),
         ),
       ),
     );

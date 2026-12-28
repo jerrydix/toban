@@ -145,7 +145,19 @@ export async function startServer({ env = {}, dir: existing } = {}) {
   };
 }
 
-export const WEEK = 40;
+/** The ISO week in `days`, where on earth a new one begins first. */
+export function weekIn(days) {
+  // Counted from a Monday that began a week 1.
+  let weeks = Math.floor((Date.now() + 14 * 3600e3 - Date.UTC(2024, 11, 30)) / 864e5 / 7 + days / 7);
+  for (const inYear of [52, 53, 52, 52, 52, 52]) {
+    if (weeks < inYear) return weeks + 1;
+    weeks -= inYear;
+  }
+  throw new Error('Add the years after 2030');
+}
+
+/** Never the current one, so that a new week can begin. */
+export const WEEK = (weekIn(0) + 25) % 52 + 1;
 export const ROLES = [
   { name: 'Kitchen', tasks: [{ name: 'Dishes' }, { name: 'Stove' }] },
   { name: 'Bathroom', tasks: [{ name: 'Sink' }] },

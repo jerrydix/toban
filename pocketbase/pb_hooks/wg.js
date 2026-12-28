@@ -208,20 +208,37 @@ function saveRoles(tx, user, body) {
   return [200, { ticks }];
 }
 
+/** The week it is where the clock is `hours` ahead of UTC, counted like the apps do. */
+function weekAt(hours) {
+  const day = new Date(Date.now() + hours * 3600e3);
+  // A week belongs to the year that its Thursday is in.
+  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
+  const newYear = Date.UTC(day.getUTCFullYear(), 0, 1);
+  return Math.floor((day.getTime() - newYear) / 864e5 / 7) + 1;
+}
+
 /**
  * POST /api/toban/week { week }
  *
  * Every phone calls this when it notices a new week. The first one clears the
  * ticks, the others get what has been ticked since.
+ *
+ * Phones can disagree, in different time zones or with a wrong clock. So this
+ * only goes to a week that has begun somewhere on earth, and never back. If they
+ * took turns, each one would clear what was ticked in between.
  */
 function startWeek(tx, user, body) {
-  // As text it would never equal the stored number and clear the ticks each time.
-  if (typeof body.week !== "number") throw new BadRequestError("The week must be a number.");
+  if (!Number.isInteger(body.week) || body.week < 1 || body.week > 53) {
+    throw new BadRequestError("The week must be a number from 1 to 53.");
+  }
   const plan = planOf(tx, user);
   if (!plan) return NO_WG;
 
   const ticks = json(plan, "ticks") || {};
-  if (plan.getInt("week") !== body.week) {
+  const now = plan.getInt("week");
+  const newest = weekAt(14);
+  const isNew = body.week === newest || (body.week === weekAt(-12) && now !== newest);
+  if (isNew && now !== body.week) {
     for (const role of Object.values(ticks)) {
       for (const chore of Object.keys(role)) role[chore] = false;
     }

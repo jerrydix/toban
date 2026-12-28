@@ -70,7 +70,7 @@ transaction on the server.
 | `POST /api/toban/leave` | Leaves, and deletes the WG when it is empty |
 | `POST /api/toban/ticks` | Changes only the ticks sent, so housemates don't overwrite each other |
 | `POST /api/toban/roles` | Saves roles. The app sends the old name of anything renamed, so its tick is kept |
-| `POST /api/toban/week` | Clears the ticks once when a new week starts |
+| `POST /api/toban/week` | Clears the ticks once when a new week starts. Refuses a week that has not begun anywhere yet, and never goes back |
 
 ## Phases
 
@@ -218,8 +218,12 @@ item in your list.
 
 ## Not part of this
 
-Live updates of housemates' ticks, push notifications, and moving the week change
-to the server's clock. All three get easier afterwards.
+Push notifications, and moving the week change to the server's clock. Both get
+easier afterwards.
+
+Live updates of housemates' ticks were on this list too. They came right after
+the switch: the apps follow `wg_plans/*` and `members/*`, where the server only
+reports the user's own WG.
 
 ## Checked and unchecked
 

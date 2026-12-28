@@ -43,6 +43,20 @@ const _languages = [
 ];
 
 class _SettingsState extends State<Settings> {
+  @override
+  void initState() {
+    super.initState();
+    MemberManager.instance.addListener(_onManagerChanged);
+  }
+
+  @override
+  void dispose() {
+    MemberManager.instance.removeListener(_onManagerChanged);
+    super.dispose();
+  }
+
+  void _onManagerChanged() => setState(() {});
+
   Future<void> _setActive(bool value) async {
     final saved = await _save(MemberManager.instance.updateActive(value));
     if (!saved || !mounted) return;

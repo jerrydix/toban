@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+
 import 'package:chores/utils/icon_picker.dart';
 import 'package:flutter_expandable_fab/flutter_expandable_fab.dart';
 import 'package:flutter/material.dart';
@@ -66,6 +68,20 @@ List<Map<String, dynamic>> rolesToSave(List<TaskList> lists) => [
         },
     ];
 
+/// The other way round: [roles] as the server sends them.
+List<TaskList> rolesToEdit(List<dynamic> roles) => [
+      for (final role in roles)
+        TaskList(
+          title: role["name"] as String,
+          iconData: storedIcon(role["iconCodePoint"] as int?),
+          items: [
+            for (final task in role["tasks"] as List? ?? const [])
+              TaskItem(task["name"] as String,
+                  storedIcon(task["codePoint"] as int?)),
+          ],
+        ),
+    ];
+
 class RoleTaskSettings extends StatefulWidget {
   const RoleTaskSettings({super.key});
 
@@ -85,6 +101,10 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
   // one stored.
   Future<void> _saving = Future.value();
 
+  // How many edits were made, and how many of them are on the server.
+  int _edits = 0;
+  int _savedEdits = 0;
+
   // Kept because the last save can finish after this page is gone.
   ScaffoldMessengerState? _messenger;
   String _notSaved = "";
@@ -92,14 +112,46 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
   @override
   void initState() {
     super.initState();
+    MemberManager.instance.addListener(_onManagerChanged);
     _load();
   }
+
+  void _onManagerChanged() => setState(_takeOver);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _messenger = ScaffoldMessenger.maybeOf(context);
     _notSaved = AppLocalizations.of(context)!.not_saved;
+    // A dialog may have closed.
+    _takeOver();
+  }
+
+  /// Shows what a housemate has changed in the meantime. Not while something is
+  /// unsaved or being edited in a dialog, as that would be lost.
+  void _takeOver() {
+    final manager = MemberManager.instance;
+    final isOnTop = ModalRoute.of(context)?.isCurrent ?? true;
+    if (_loading ||
+        _loadError != null ||
+        !isOnTop ||
+        _savedEdits != _edits ||
+        manager.currentWgID != _wgID ||
+        manager.memberCount == -1) {
+      return;
+    }
+    final now = rolesToEdit(manager.roles);
+    if (jsonEncode(rolesToSave(now)) == jsonEncode(rolesToSave(lists))) return;
+    final folded = {
+      for (final role in lists)
+        if (!role.isExpanded) role.title
+    };
+    for (final role in now) {
+      role.isExpanded = !folded.contains(role.title);
+    }
+    lists
+      ..clear()
+      ..addAll(now);
   }
 
   Future<void> _load() async {
@@ -126,18 +178,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
     }
     if (!mounted) return;
 
-    final loaded = <TaskList>[];
-    for (final roleEntry in data.roles) {
-      final roleName = roleEntry["name"] as String;
-      final rawTasks = roleEntry["tasks"] as List? ?? [];
-      final items = [
-        for (final t in rawTasks)
-          TaskItem(t["name"] as String, storedIcon(t["codePoint"] as int?)),
-      ];
-      final roleIcon = storedIcon(roleEntry["iconCodePoint"] as int?);
-      loaded.add(TaskList(title: roleName, iconData: roleIcon, items: items));
-    }
-
+    final loaded = rolesToEdit(data.roles);
     setState(() {
       lists
         ..clear()
@@ -152,6 +193,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
   /// whole role setup and then re-fetch the WG. Coalescing bursts into one
   /// write keeps a reorder from firing a round-trip per drop.
   void _scheduleSave() {
+    _edits++;
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 400), () {
       _saveDebounce = null;
@@ -161,6 +203,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
 
   @override
   void dispose() {
+    MemberManager.instance.removeListener(_onManagerChanged);
     // Leaving the screen must not drop an edit that is still pending.
     if (_saveDebounce?.isActive ?? false) {
       _saveDebounce!.cancel();
@@ -177,6 +220,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
     // those of the new WG.
     if (_wgID == "-1" || manager.currentWgID != _wgID) return;
 
+    final edits = _edits;
     final roles = rolesToSave(lists);
     // What this save stores, noted now because the user can go on renaming
     // while it is under way.
@@ -201,6 +245,7 @@ class _RoleTaskSettingsState extends State<RoleTaskSettings> {
       // Re-fetch so all manager fields (taskIcons, roleIcons, primaryRoles,
       // etc.) are consistent before listeners rebuild their UI.
       await manager.reload();
+      _savedEdits = edits;
     } catch (e) {
       // The edits stay on this page, and the next save includes them.
       debugPrint('Saving roles failed: $e');

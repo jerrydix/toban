@@ -292,6 +292,91 @@ void main() {
       expect((await server.plan(wg)).get<int>('week'), thisWeek);
     });
 
+    test('what housemates change arrives by itself', () async {
+      final me = await server.signUp('Ann');
+      final wg = await createWg();
+      final following = manager.follow();
+      addTearDown(following.cancel);
+      await until(() => manager.memberCount == 1, 'the WG');
+
+      final bob = await server.other('Bob');
+      await bob.call('wgs/$wg/join');
+      await until(() => manager.members.join() == 'Bob', 'Bob');
+      await bob.call('ticks', {
+        'ticks': {
+          'Alpha': {'a1': true}
+        }
+      });
+      await until(() => manager.tasks['Alpha']!['a1']!, 'the tick');
+      await bob.call('roles', {
+        'roles': [
+          {'name': 'Beta', 'was': 'Alpha', 'tasks': roles[1]['tasks']}
+        ]
+      });
+      await until(() => manager.tasks.keys.join() == 'Beta', 'the new roles');
+      expect(manager.tasks['Beta'], {'a1': true});
+      await bob.client
+          .collection('wg_plans')
+          .update((await server.plan(wg)).id, body: {'algorithm': 'fixed'});
+      await until(() => manager.algorithm == AssignmentAlgorithm.fixed,
+          'the algorithm');
+      await bob.call('leave');
+      await until(() => manager.memberCount == 1, 'Bob leaving');
+
+      // The same person on another device.
+      final mine = await server.admin.collection('users').impersonate(me.id, 60);
+      await Other(mine, me.id, '').call('leave');
+      await until(() => Session.current?.wgId == null, 'the own leaving');
+    });
+
+    test('is not told about other WGs', () async {
+      await server.signUp('Ann');
+      await createWg();
+      var loads = 0;
+      final watching = WgRepository.watchOwn(() async => loads++).listen((_) {});
+      addTearDown(watching.cancel);
+      await until(() => pb.realtime.clientId.isNotEmpty, 'the connection');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final before = loads;
+      final bob = await server.other('Bob');
+      await bob.create(unique('Flat'), roles);
+      await bob.call('ticks', {
+        'ticks': {
+          'Alpha': {'a1': true}
+        }
+      });
+      await bob.call('leave');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(loads, before);
+    });
+
+    test('devices that disagree about the week do not take turns', () async {
+      await server.signUp('Ann');
+      final wg = await createWg();
+      final other = thisWeek == 1 ? 2 : thisWeek - 1;
+      final plan = await server.plan(wg);
+      Future<void> set(Map<String, dynamic> body) =>
+          server.admin.collection('wg_plans').update(plan.id, body: body);
+      await set({'week': other});
+      final following = manager.follow();
+      addTearDown(following.cancel);
+      await until(() => manager.memberCount == 1, 'the WG');
+      expect((await server.plan(wg)).get<int>('week'), thisWeek);
+
+      // Another device says it is another week, and has a tick for it.
+      await set({
+        'week': other,
+        'ticks': {
+          'Zeta': {'z1': true, 'z2': false},
+          'Alpha': {'a1': false},
+        }
+      });
+      await until(() => manager.tasks['Zeta']!['z1']!, 'the tick');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect((await server.plan(wg)).get<int>('week'), other);
+      expect(manager.tasks['Zeta'], {'z1': true, 'z2': false});
+    });
+
     test('settings are saved, or refused as a whole', () async {
       final me = await server.signUp('Ann');
       final wg = await createWg();
@@ -474,11 +559,9 @@ void main() {
       await pumpEventQueue();
       await server.outage(() async {
         await server.openApp();
-        await manager.load();
+        await manager.reload();
         expect(manager.memberCount, 1);
         expect(manager.primaryRoles, ['Zeta', 'Alpha']);
-        expect(manager.tasks['Zeta'], {'z1': true, 'z2': false});
-        await manager.dataFuture; // the refresh, which fails quietly
         expect(manager.tasks['Zeta'], {'z1': true, 'z2': false});
       });
     });
@@ -493,9 +576,7 @@ void main() {
       await WgRepository.fetch(wg); // stored as if last opened back then
       await server.outage(() async {
         await server.openApp();
-        await manager.load();
-        expect(manager.tasks['Zeta'], {'z1': false, 'z2': false});
-        await manager.dataFuture;
+        await manager.reload();
         expect(manager.tasks['Zeta'], {'z1': false, 'z2': false});
       });
     });
@@ -505,7 +586,7 @@ void main() {
       manager.reset();
       final bob = await server.signUp('Bob');
       expect(await WgRepository.remembered(bob.id, wg), isNull);
-      await manager.load();
+      await manager.reload();
       expect(manager.memberCount, -1);
     });
   });

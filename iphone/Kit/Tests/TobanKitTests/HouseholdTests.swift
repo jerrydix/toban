@@ -73,6 +73,34 @@ struct HouseholdTests {
         try await until("it to go") { !(list.all?.contains { $0.name == home.name } ?? true) }
     }
 
+    @Test func whatFlatmatesChangeArrives() async throws {
+        let server = try await TestServer.shared.value
+        let vault = MemoryStorage()
+        let ann = try await server.person("Ann", vault: vault), ben = try await server.person("Ben")
+        let hers = try await ann.create([kitchen, bath])
+        let following = [Task { await hers.follow() }, Task { await ann.follow() }]
+        defer { following.forEach { $0.cancel() } }
+        let his = try await ben.join(ann)
+        try await until("Ben") { hers.flatmates.map(\.name) == ["Ben"] }
+        try await his.tick([(bath, bath.chores[0])], done: true)
+        try await until("the tick") { done(hers) == ["Sink"] }
+        try await his.changeRoles { $0.append(Role(name: "Garden", icon: nil)) }
+        try await until("the new role") { hers.roles.map(\.name) == ["Kitchen", "Bath", "Garden"] }
+        try await his.use(.fixed)
+        try await until("the algorithm") { hers.algorithm == .fixed }
+        try await his.setActive(false)
+        try await until("the time off") { hers.flatmates.isEmpty }
+        try await his.setActive(true)
+        try await until("the return") { !hers.flatmates.isEmpty }
+        try await his.leave()
+        try await until("the move") { hers.people.map(\.name) == ["Ann"] }
+
+        // Her own phone notices what she does on her iPad.
+        let iPad = server.phone(vault: vault)
+        try await iPad.home().leave()
+        try await until("her own move") { ann.account?.wgID == nil }
+    }
+
     @Test func ticksOfBothComeTogether() async throws {
         let server = try await TestServer.shared.value
         let ann = try await server.person("Ann"), ben = try await server.person("Ben")
@@ -115,6 +143,31 @@ struct HouseholdTests {
         #expect(done(hers) == [])
         let now: [Plan] = try await admin.records("wg_plans", filter: filter)
         #expect(now[0].week == Week().number)
+    }
+
+    @Test func phonesThatDisagreeAboutTheWeekDoNotTakeTurns() async throws {
+        let server = try await TestServer.shared.value
+        let ann = try await server.person("Ann")
+        let hers = try await ann.create([kitchen])
+        struct Plan: Codable { let id: String, week: Int }
+        struct Change: Encodable { let week: Int, ticks: [String: [String: Bool]] }
+        let admin = try await server.admin()
+        let filter = "wg = \"\(ann.account!.wgID!)\""
+        func plan() async throws -> Plan { try await admin.records("wg_plans", filter: filter)[0] }
+        let id = try await plan().id, other = Week().number % 52 + 1
+        let following = Task { await hers.follow() }
+        defer { following.cancel() }
+        try await admin.update("wg_plans", id, ["week": other])
+        for _ in 0..<500 where try await plan().week == other { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(try await plan().week == Week().number)
+
+        // Another phone says it is another week, and has a tick for it.
+        let tick = Change(week: other, ticks: ["Kitchen": ["Dishes": true, "Floor": false]])
+        try await admin.send("PATCH", "api/collections/wg_plans/records/\(id)", body: tick)
+        try await until("the tick") { done(hers) == ["Dishes"] }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await plan().week == other)
+        #expect(done(hers) == ["Dishes"])
     }
 
     @Test func changingRoles() async throws {

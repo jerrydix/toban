@@ -1,7 +1,7 @@
 // What the server functions do, including two people doing it at once.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { household, ROLES, startServer, WEEK } from './server.mjs';
+import { household, ROLES, startServer, WEEK, weekIn } from './server.mjs';
 
 let server;
 before(async () => { server = await startServer(); });
@@ -234,18 +234,31 @@ describe('roles', () => {
 });
 
 describe('new week', () => {
+  const now = weekIn(0);
+
   it('clears the ticks once, whoever comes first', async () => {
     const users = await people(4);
     const wg = await household(...users);
     await tick(users[0], 'Kitchen', 'Dishes');
-    const first = await users[0].call('week', { week: WEEK + 1 });
-    assert.deepEqual(first.body, { week: WEEK + 1,
+    const first = await users[0].call('week', { week: now });
+    assert.deepEqual(first.body, { week: now,
       ticks: { Kitchen: { Dishes: false, Stove: false }, Bathroom: { Sink: false } } });
     await tick(users[1], 'Bathroom', 'Sink');
     // The others only open the app now. The new tick must survive that.
-    const later = await Promise.all(users.slice(1).map((u) => u.call('week', { week: WEEK + 1 })));
+    const later = await Promise.all(users.slice(1).map((u) => u.call('week', { week: now })));
     for (const { body } of later) assert.equal(body.ticks.Bathroom.Sink, true);
     assert.equal((await server.plan(wg)).ticks.Bathroom.Sink, true);
+  });
+  it('a phone with a wrong clock clears nothing', async () => {
+    const [a] = await people(1);
+    const wg = await household(a);
+    await a.call('week', { week: now });
+    await tick(a, 'Kitchen', 'Dishes');
+    for (const days of [-7, 7, 28]) {
+      const { status, body } = await a.call('week', { week: weekIn(days) });
+      assert.deepEqual([status, body.week, body.ticks.Kitchen.Dishes], [200, now, true], `${days}`);
+    }
+    assert.equal((await server.plan(wg)).week, now);
   });
   it('a week that does not exist is refused', async () => {
     const [a] = await people(1);

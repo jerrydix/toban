@@ -8,7 +8,7 @@ import Foundation
 @MainActor
 public final class Live {
     private unowned let server: Server
-    private var listeners: [UUID: (topic: String, out: AsyncStream<Void>.Continuation)] = [:]
+    private var listeners: [UUID: (topics: Set<String>, out: AsyncStream<Void>.Continuation)] = [:]
 
     /// What the server calls the current connection. Nil until it has said so.
     private var client: String?
@@ -20,15 +20,16 @@ public final class Live {
         self.server = server
     }
 
-    /// Emits right away, whenever `topic` changes, and whenever a change may
-    /// have gone unnoticed, like after a lost connection.
+    /// Emits right away, whenever one of `topics` changes, and whenever a change
+    /// may have gone unnoticed, like after a lost connection.
     ///
-    /// A topic is `collection/id`, or `collection/*` for all records.
-    public func changes(of topic: String) -> AsyncStream<Void> {
+    /// A topic is `collection/id`, or `collection/*` for all records that the
+    /// user may see.
+    public func changes(of topics: String...) -> AsyncStream<Void> {
         // Several changes during one load only need one more.
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { out in
             let id = UUID()
-            listeners[id] = (topic, out)
+            listeners[id] = (Set(topics), out)
             out.onTermination = { [weak self] _ in
                 Task { @MainActor in self?.remove(id) }
             }
@@ -58,7 +59,7 @@ public final class Live {
     }
 
     private func report(_ topic: String? = nil) {
-        for listener in listeners.values where topic == nil || listener.topic == topic {
+        for listener in listeners.values where topic.map(listener.topics.contains) ?? true {
             listener.out.yield()
         }
     }
@@ -118,7 +119,7 @@ public final class Live {
             await previous?.value
             guard let client, !listeners.isEmpty else { return }
             struct Wishes: Encodable { let clientId: String, subscriptions: [String] }
-            let topics = Set(listeners.values.map(\.topic)).sorted()
+            let topics = Set(listeners.values.flatMap(\.topics)).sorted()
             do {
                 try await server.send(
                     "POST", "api/realtime", body: Wishes(clientId: client, subscriptions: topics))

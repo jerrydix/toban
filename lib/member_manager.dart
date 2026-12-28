@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,8 @@ class MemberManager with ChangeNotifier {
   String wgName = "-1";
   String username = "-1";
   int primaryIndex = -1;
+  // The roles as the server sent them.
+  List<dynamic> roles = [];
   // role → task → done, in the order of the roles
   TaskTicks tasks = {};
   // role → task → icon (loaded from the roles)
@@ -40,7 +43,8 @@ class MemberManager with ChangeNotifier {
   // only for display.
   List<String> members = [];
   List<String> memberUids = [];
-  Future<void> dataFuture = Future(() => null);
+  // Why there is nothing to show yet, if loading has failed.
+  Object? loadError;
   bool active = true;
   int noRepeatWindow = 1;
   AssignmentAlgorithm algorithm = AssignmentAlgorithm.rotating;
@@ -48,6 +52,15 @@ class MemberManager with ChangeNotifier {
   // Bumped by every reset, so a fetch that was still running when the user
   // signed out or left can tell that its result is no longer wanted.
   int _epoch = 0;
+
+  // How many times loading has begun, and which of them is on the screen. A
+  // slow one must not replace what a later one has brought.
+  int _loads = 0;
+  int _shownLoad = 0;
+
+  // The week the server was last asked to start. Once is enough: if its answer
+  // is another week, this device's clock is the one that is wrong.
+  int _startedWeek = -1;
 
   // Needed to change the settings of the WG and of the own membership.
   String? _planId;
@@ -78,6 +91,7 @@ class MemberManager with ChangeNotifier {
     wgName = "-1";
     username = "-1";
     primaryIndex = -1;
+    roles = [];
     tasks = {};
     taskIcons = {};
     roleIcons = {};
@@ -85,13 +99,14 @@ class MemberManager with ChangeNotifier {
     otherRoles = [];
     members = [];
     memberUids = [];
-    dataFuture = Future(() => null);
+    loadError = null;
     active = true;
     noRepeatWindow = 1;
     algorithm = AssignmentAlgorithm.rotating;
     _planId = null;
     _memberId = null;
     _savedTicks = {};
+    _startedWeek = -1;
     notifyListeners();
   }
 
@@ -105,38 +120,47 @@ class MemberManager with ChangeNotifier {
     currentWgID = next;
   }
 
-  /// The first load. Shows what this device saw last while the current state is
-  /// on its way, and keeps it if there is no connection.
-  Future<void> load() async {
-    final uid = Session.current?.id;
-    final wgID = Session.current?.wgId;
-    if (uid != null && wgID != null && memberCount == -1) {
-      final epoch = _epoch;
-      final known = await WgRepository.remembered(uid, wgID);
-      if (epoch != _epoch) return;
-      if (known != null) {
-        userID = uid;
-        currentWgID = wgID;
-        _show(known, _ticksFor(known, DateTime.now().weekOfYear));
-        reload();
-        return;
-      }
-    }
-    await fetchWGData();
-  }
+  /// Loads the WG and keeps it up to date with what housemates change, until the
+  /// subscription is cancelled.
+  StreamSubscription<void> follow() =>
+      WgRepository.watchOwn(reload).listen((_) {});
 
-  /// Re-fetches everything and tells every open screen about it.
+  /// Loads everything again and tells every open screen about it.
   ///
-  /// Errors stay available through [dataFuture] for the first load; later on
-  /// the screens keep showing the data they already have.
+  /// The first time, they show what this device saw last until the server has
+  /// answered, or [loadError] if there is nothing to show. Later on they keep
+  /// what they have if it does not answer.
   Future<void> reload() async {
-    final fetch = fetchWGData();
-    dataFuture = fetch;
+    if (memberCount == -1) await _showRemembered();
+    final epoch = _epoch;
+    Object? error;
     try {
-      await fetch;
+      await fetchWGData();
     } catch (e) {
       debugPrint("Refreshing the WG failed: $e");
+      error = e;
     }
+    if (epoch == _epoch) loadError = error;
+    notifyListeners();
+  }
+
+  /// Tries the first load again. The screens show that they are loading.
+  void retry() {
+    loadError = null;
+    notifyListeners();
+    reload();
+  }
+
+  Future<void> _showRemembered() async {
+    final account = Session.current;
+    final wgID = account?.wgId;
+    if (account == null || wgID == null) return;
+    final epoch = _epoch;
+    final known = await WgRepository.remembered(account.id, wgID);
+    if (known == null || epoch != _epoch || memberCount != -1) return;
+    userID = account.id;
+    currentWgID = wgID;
+    _show(known, _ticksFor(known, DateTime.now().weekOfYear));
     notifyListeners();
   }
 
@@ -161,6 +185,8 @@ class MemberManager with ChangeNotifier {
     }
     final wgID = currentWgID;
     final epoch = _epoch;
+    final load = ++_loads;
+    bool isOutdated() => epoch != _epoch || load < _shownLoad;
 
     WgData? data;
     var online = true;
@@ -172,12 +198,12 @@ class MemberManager with ChangeNotifier {
         saving = _saving;
         await saving;
         data = await WgRepository.fetch(wgID);
-        if (epoch != _epoch) return;
+        if (isOutdated()) return;
       } while (!identical(saving, _saving));
     } catch (e) {
-      if (epoch != _epoch) return;
+      if (isOutdated()) return;
       data = await WgRepository.remembered(uid, wgID);
-      if (epoch != _epoch) return;
+      if (isOutdated()) return;
       if (data == null) rethrow;
       debugPrint("Showing the WG as last seen: $e");
       online = false;
@@ -193,15 +219,18 @@ class MemberManager with ChangeNotifier {
     // Every member's app notices a new week on its own. The server clears the
     // ticks for the first one and leaves them alone for the others.
     final currentWeek = DateTime.now().weekOfYear;
-    var ticks = _ticksFor(data, currentWeek);
-    if (online && data.week != currentWeek) {
+    var ticks =
+        _startedWeek == currentWeek ? data.ticks : _ticksFor(data, currentWeek);
+    if (online && data.week != currentWeek && _startedWeek != currentWeek) {
       try {
         ticks = await WgRepository.startWeek(currentWeek);
+        if (epoch == _epoch) _startedWeek = currentWeek;
       } catch (e) {
         debugPrint("Week rollover failed: $e");
       }
-      if (epoch != _epoch) return;
+      if (isOutdated()) return;
     }
+    _shownLoad = load;
     _show(data, ticks);
   }
 
@@ -211,6 +240,7 @@ class MemberManager with ChangeNotifier {
 
   void _show(WgData data, TaskTicks ticks) {
     _planId = data.planId;
+    roles = data.roles;
     wgCW = DateTime.now().weekOfYear;
     wgName = data.name;
     noRepeatWindow = (data.plan["noRepeatWindow"] as num?)?.toInt() ?? 1;

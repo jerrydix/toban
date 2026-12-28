@@ -53,7 +53,7 @@ class WgRepository {
   }
 
   /// All WGs, by name.
-  static Stream<List<WgEntry>> watchAll() => watch('wgs/*', () async {
+  static Stream<List<WgEntry>> watchAll() => watch(const ['wgs/*'], () async {
         final records = await pb.collection('wgs').getFullList(sort: 'name');
         return [
           for (final wg in records)
@@ -118,8 +118,14 @@ class WgRepository {
   static Future<void> saveRoles(List<Map<String, dynamic>> roles) =>
       _call('roles', {'roles': roles});
 
-  /// Clears the ticks for a new [week], unless a housemate's app already has.
-  /// Returns the ticks as they are now.
+  /// Emits what [load] returns, now and whenever something changes in the
+  /// user's own WG. The server reports no other one.
+  static Stream<T> watchOwn<T>(Future<T> Function() load) =>
+      watch(const ['wg_plans/*', 'members/*'], load);
+
+  /// Clears the ticks for a new [week], unless a housemate's app already has or
+  /// the server knows that it is another week. Returns the ticks as they are
+  /// now.
   static Future<TaskTicks> startWeek(int week) async =>
       _rememberTicks(await _call('week', {'week': week}));
 

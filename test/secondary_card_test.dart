@@ -36,6 +36,7 @@ void main() {
         body: SecondaryCard(
           data: SecondaryCardData(
             titles: const ['Ann'],
+            ids: const ['ann'],
             roles: [roles],
             items: [items],
             householdHasChores: householdHasChores,

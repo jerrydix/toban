@@ -37,46 +37,26 @@ int isoWeekYear(DateTime date) {
   return date.year;
 }
 
-class HomePage extends StatefulWidget {
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  @override
   Widget build(BuildContext context) {
+    final manager = MemberManager.instance;
     return ListenableBuilder(
-        listenable: MemberManager.instance,
-        builder: (BuildContext context, Widget? child) {
-          return FutureBuilder<void>(
-              future: MemberManager.instance.dataFuture,
-              builder: (BuildContext context, AsyncSnapshot<void> snapshot) {
-                // Only show the spinner on the first load; on later refreshes
-                // keep the existing table mounted (avoids losing scroll
-                // position and rebuilding the whole grid on every save).
-                final firstLoad = MemberManager.instance.memberCount == -1;
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    firstLoad) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError && firstLoad) {
-                  return LoadFailed(
-                      error: snapshot.error,
-                      onRetry: () => setState(() {
-                            MemberManager.instance.dataFuture =
-                                MemberManager.instance.load();
-                          }));
-                }
-                if (firstLoad) {
-                  // No WG data (e.g. the user just left one) — nothing to draw,
-                  // and the column sizing below has no member count to work with.
-                  return const SizedBox.shrink();
-                }
-                return const Overview();
-              });
-        });
+      listenable: manager,
+      builder: (context, child) {
+        // Nothing has been loaded yet. Later on the table stays while something
+        // is loading, and with it the scroll position.
+        if (manager.memberCount == -1) {
+          final error = manager.loadError;
+          return error == null
+              ? const Center(child: CircularProgressIndicator())
+              : LoadFailed(error: error, onRetry: manager.retry);
+        }
+        return const Overview();
+      },
+    );
   }
 }
 

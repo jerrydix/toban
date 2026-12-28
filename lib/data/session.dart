@@ -156,7 +156,7 @@ class Session {
   /// subscription is cancelled.
   static StreamSubscription<void> follow() {
     final id = current!.id;
-    return watch('users/$id', () => _users.getOne(id)).listen(
+    return watch(['users/$id'], () => _users.getOne(id)).listen(
       _keep,
       // Already logged. What is stored on the device stays valid.
       onError: (_) {},

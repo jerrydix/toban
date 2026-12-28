@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:simple_circular_progress_bar/simple_circular_progress_bar.dart';
 
 import '../data/wg_repository.dart';
 import '../l10n/app_localizations.dart';
+import 'ring.dart';
 
 class WGListTile extends StatefulWidget {
   final String name;
@@ -68,24 +68,15 @@ class _WGListTileState extends State<WGListTile> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          SimpleCircularProgressBar(
-            // The bar only looks at its values when it is created, so new ones
-            // need a new bar.
-            key: ValueKey((widget.count, widget.maxMembers)),
-            backColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-            progressColors: [Theme.of(context).colorScheme.primary],
-            mergeMode: true,
+          Ring(
+            value: widget.count,
+            max: widget.maxMembers,
             size: 35,
-            progressStrokeWidth: 3,
-            backStrokeWidth: 3,
-            maxValue: widget.maxMembers.toDouble(),
-            animationDuration: 1,
+            strokeWidth: 3,
+            color: Theme.of(context).colorScheme.primary,
             // Not red: that is the colour of the ones with room left.
-            fullProgressColor: Theme.of(context).colorScheme.outline,
-            onGetText: (_) {
-              return Text("${widget.count}/${widget.maxMembers}");
-            },
-            valueNotifier: ValueNotifier(widget.count.toDouble()),
+            fullColor: Theme.of(context).colorScheme.outline,
+            backColor: Theme.of(context).colorScheme.surfaceContainerHighest,
           ),
           const SizedBox(
             width: 15,

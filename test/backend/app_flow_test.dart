@@ -13,6 +13,7 @@ import 'package:chores/views/role_task_settings.dart';
 import 'package:chores/views/settings.dart' show Settings;
 import 'package:chores/views/wg_selection.dart';
 import 'package:chores/widgets/adaptive.dart';
+import 'package:chores/widgets/checklist.dart';
 import 'package:chores/widgets/dashboard_view.dart';
 import 'package:chores/widgets/load_failed.dart';
 import 'package:chores/widgets/navigation_bar.dart';
@@ -215,20 +216,71 @@ void main() {
       theirs: {'same': false},
     });
 
-    // Refreshing picks a housemate's tick up, on the ring as well.
+    // A housemate's tick shows up by itself, on the ring as well.
+    expect(find.text('0/1'), findsOneWidget);
     await other.call('ticks', {
       'ticks': {
         theirs: {'same': true}
       }
     });
-    expect(find.text('0/1'), findsOneWidget);
-    await MemberManager.instance.reload();
     await waitFor(tester, find.text('1/1'));
 
     await tester.tap(find.byIcon(Icons.calendar_month_outlined));
     await waitFor(tester, find.text('Other').last);
     expect(find.byType(NavBar), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the page of a housemate follows along until they move out',
+      (tester) async {
+    final other = await server.other('Other');
+    final wg = await other.create(unique('Flat'), roles);
+    await server.signUp('Ann');
+    await WgRepository.join(wg);
+    await pumpApp(tester);
+    await waitFor(tester, find.text('Other'));
+    final theirs = MemberManager.instance.otherRoles.single.single;
+    await tester.tap(find.text('Other'));
+    await waitFor(tester, find.byType(ChecklistPage));
+    expect(find.byIcon(Icons.check_box_rounded), findsNothing);
+
+    await other.call('ticks', {
+      'ticks': {
+        theirs: {'same': true}
+      }
+    });
+    await waitFor(tester, find.byIcon(Icons.check_box_rounded));
+
+    await other.call('leave');
+    await until(
+        () => MemberManager.instance.memberCount == 1, 'them to be gone');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(ChecklistPage), findsOneWidget);
+    await tester.pageBack();
+    await waitFor(tester, find.byType(ChecklistPage), gone: true);
+    expect(find.text('Other'), findsNothing);
+    // All the work is Ann's now.
+    expect(find.widgetWithText(CheckboxListTile, 'same'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the settings show what a housemate has chosen', (tester) async {
+    final other = await server.other('Other');
+    final wg = await other.create(unique('Flat'), roles);
+    await server.signUp('Ann');
+    await WgRepository.join(wg);
+    await pumpApp(tester);
+    await waitFor(tester, find.byType(DashboardView));
+    await tester.tap(find.byIcon(Icons.settings));
+    await waitFor(tester, find.byType(Settings));
+    await tester.scrollUntilVisible(find.text(loc.algo_rotating), 200,
+        scrollable: find.descendant(
+            of: find.byType(Settings), matching: find.byType(Scrollable)).first);
+    await other.client
+        .collection('wg_plans')
+        .update((await server.plan(wg)).id, body: {'algorithm': 'fixed'});
+    await waitFor(tester, find.text(loc.algo_fixed));
+    expect(find.text(loc.algo_rotating), findsNothing);
   });
 
   testWidgets('a tick that cannot be saved is undone with a message',
@@ -269,7 +321,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a WG that was never loaded says so too, and can be retried',
+  testWidgets('a WG that was never loaded says so too, and recovers',
       (tester) async {
     await server.signUp('Ann');
     await WgRepository.create(
@@ -278,26 +330,24 @@ void main() {
       await pumpApp(tester);
       await waitFor(tester, find.text(loc.no_connection));
       expect(find.byType(NavBar), findsOneWidget);
-    });
-    // The overview has its own button for the same thing.
-    await tester.tap(find.byIcon(Icons.calendar_month_outlined));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byIcon(Icons.refresh).last);
-    await waitFor(tester, find.byType(LoadFailed), gone: true);
-    expect(MemberManager.instance.memberCount, 1);
-    expect(tester.takeException(), isNull);
-
-    // And the dashboard, again from nothing.
-    await tester.pumpWidget(const SizedBox());
-    MemberManager.instance.reset();
-    await WgRepository.forget();
-    await server.outage(() async {
-      await pumpApp(tester);
+      // Without an error the pages show that they are loading.
+      final manager = MemberManager.instance;
+      final failed = <bool>[];
+      void look() => failed.add(manager.loadError != null);
+      manager.addListener(look);
+      await tester.tap(find.byIcon(Icons.refresh));
+      await until(() => failed.length == 2, 'the second attempt');
+      manager.removeListener(look);
+      expect(failed, [false, true]);
+      await waitFor(tester, find.text(loc.no_connection));
+      await tester.tap(find.byIcon(Icons.calendar_month_outlined));
       await waitFor(tester, find.text(loc.no_connection));
     });
-    await tester.tap(find.byIcon(Icons.refresh).first);
+    await waitFor(tester, find.byType(LoadFailed), gone: true);
+    expect(MemberManager.instance.memberCount, 1);
+    await tester.tap(find.byIcon(Icons.dashboard_outlined));
     await waitFor(tester, find.byType(DashboardView));
-    expect(find.byType(LoadFailed), findsNothing);
+    expect(find.byType(LoadFailed, skipOffstage: false), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -378,6 +428,46 @@ void main() {
       expect(await stored(), ['R2']);
       expect(MemberManager.instance.tasks.keys, ['R2']);
       expect(find.text(loc.not_saved), findsNothing);
+    });
+
+    testWidgets('shows what a housemate changes, but not over an edit',
+        (tester) async {
+      await openEditor(tester);
+      final following = MemberManager.instance.follow();
+      addTearDown(following.cancel);
+      final other = await server.other('Other');
+      await other.call('wgs/$wg/join');
+      Future<void> change(List<String> names) => other.call('roles', {
+            'roles': [
+              for (final name in names) {'name': name, 'tasks': []}
+            ]
+          });
+      await change(['R1', 'Garden']);
+      await waitFor(tester, find.text('Garden'));
+      expect(find.text('R2'), findsNothing);
+
+      // While something is being typed, the page waits.
+      await tester.tap(find.text('R1'));
+      await waitFor(tester, find.byType(AlertDialog));
+      await tester.enterText(find.byType(TextField), 'Mine');
+      await change(['Garden', 'R1', 'Cellar']);
+      await until(
+          () => MemberManager.instance.tasks.length == 3, 'the third role');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Cellar'), findsNothing);
+      expect(find.text('Mine'), findsOneWidget);
+      await tester.tap(find.text(loc.cancel));
+      await waitFor(tester, find.text('Cellar'));
+
+      // What is edited after that starts from what they have changed.
+      await tester.tap(find.text('Garden'));
+      await waitFor(tester, find.byType(AlertDialog));
+      await tester.enterText(find.byType(TextField), 'Mine');
+      await tester.tap(find.text(loc.save));
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(await stored(), ['Mine', 'R1', 'Cellar']);
+      expect(find.text('Mine'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('does not carry roles over into another WG', (tester) async {

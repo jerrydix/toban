@@ -18,6 +18,8 @@ struct TasksPage: View {
                 .frame(maxWidth: 600)
                 // Fills the screen, and grows beyond it if there is more to do.
                 .frame(maxWidth: .infinity, minHeight: space.size.height)
+                // Somebody moves in or out.
+                .animation(.default, value: home.flatmates)
             }
             .refreshable { await home.reload() }
         }
@@ -98,9 +100,18 @@ private struct OwnCard: View {
 /// A circle to tick at the end of the row, like in Reminders. The whole row
 /// reacts to a tap.
 private struct TickStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some View { TickRow(configuration: configuration) }
+}
+
+private struct TickRow: View {
+    let configuration: ToggleStyleConfiguration
+    /// Not every change is a tap: the user may have ticked it on another device.
+    @State private var taps = 0
+
+    var body: some View {
         Button {
-            withAnimation(.snappy) { configuration.isOn.toggle() }
+            taps += 1
+            configuration.isOn.toggle()
         } label: {
             HStack {
                 configuration.label
@@ -118,7 +129,8 @@ private struct TickStyle: ToggleStyle {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: configuration.isOn)
+        .animation(.snappy, value: configuration.isOn)
+        .sensoryFeedback(.selection, trigger: taps)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }
         }
@@ -237,6 +249,7 @@ private struct FlatmatePage: View {
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(isDone ? .isSelected : [])
+                        .animation(.snappy, value: isDone)
                     }
                     .listRowBackground(Color.row)
                 }

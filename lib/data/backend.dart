@@ -46,13 +46,16 @@ bool isUnreachable(Object error) =>
     !error.response.containsKey('status') && // PocketBase's own errors
     !error.response.containsKey('result'); // those in pocketbase/pb_hooks
 
-/// Emits what [load] returns: right away, whenever [topic] reports a change,
-/// and whenever a change may have gone unnoticed, that is after a lost
+/// Emits what [load] returns: right away, whenever one of [topics] reports a
+/// change, and whenever a change may have gone unnoticed, that is after a lost
 /// connection and when the app comes back from the background.
+///
+/// A topic is `collection/id`, or `collection/*` for all records that the user
+/// may see.
 ///
 /// Errors are only passed on until the first success. After that the last
 /// value stays valid until the next one arrives.
-Stream<T> watch<T>(String topic, Future<T> Function() load) {
+Stream<T> watch<T>(List<String> topics, Future<T> Function() load) {
   late final StreamController<T> out;
   AppLifecycleListener? lifecycle;
   var cancelled = false;
@@ -71,7 +74,7 @@ Stream<T> watch<T>(String topic, Future<T> Function() load) {
         succeeded = true;
         if (!cancelled) out.add(value);
       } catch (e, stack) {
-        debugPrint('Loading $topic failed: $e');
+        debugPrint('Loading $topics failed: $e');
         if (!succeeded && !cancelled) out.addError(e, stack);
       }
     }
@@ -98,12 +101,12 @@ Stream<T> watch<T>(String topic, Future<T> Function() load) {
     try {
       await Future.wait([
         pb.realtime.subscribe('PB_CONNECT', onConnect),
-        pb.realtime.subscribe(topic, onChange),
+        for (final topic in topics) pb.realtime.subscribe(topic, onChange),
       ]);
       // Without a new connection there is no PB_CONNECT either.
       if (connected) await reload();
     } catch (e) {
-      debugPrint('Following $topic failed: $e');
+      debugPrint('Following $topics failed: $e');
     }
   }
 
@@ -124,9 +127,10 @@ Stream<T> watch<T>(String topic, Future<T> Function() load) {
       lifecycle?.dispose();
       Future.wait([
         pb.realtime.unsubscribeByTopicAndListener('PB_CONNECT', onConnect),
-        pb.realtime.unsubscribeByTopicAndListener(topic, onChange),
+        for (final topic in topics)
+          pb.realtime.unsubscribeByTopicAndListener(topic, onChange),
       ]).then((_) {}, onError: (Object e) {
-        debugPrint('Unsubscribing from $topic failed: $e');
+        debugPrint('Unsubscribing from $topics failed: $e');
       });
     },
   );
