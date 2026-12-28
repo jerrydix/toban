@@ -26,6 +26,9 @@ while read -r font; do
   printf 'url = "https://fonts.gstatic.com/s/%s"\noutput = "build/web/fonts/%s"\n' "$font" "$font"
 done <<< "$LIST" |
   curl -fsS --parallel --parallel-max 20 --retry 3 --create-dirs -K -
+# curl lets nobody else into the folders it creates, but in the Docker image the
+# server runs as another user than the one who owns them.
+chmod -R a+rX build/web/fonts
 GOT=$(find build/web/fonts -type f -size +0 | wc -l | tr -d ' ')
 if [ "$GOT" != "$COUNT" ]; then
   echo "Only $GOT of $COUNT fonts arrived" >&2

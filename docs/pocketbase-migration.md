@@ -2,8 +2,8 @@
 
 The app was called Chores until 28 December 2026.
 
-Written 27 December 2026. **Status: phases 1 and 2 are done, 3 to 5 are
-written**, on the branch `pocketbase`. The server runs at `toban.jeremydix.com`,
+Written 27 December 2026. **Status: phases 1, 2 and 4 are done, 3 and 5
+are written**, on the branch `pocketbase`. The server runs at `toban.jeremydix.com`,
 still empty. The live app still runs on Firebase.
 
 ## Goal
@@ -132,7 +132,7 @@ newer, and iPhone. That needs the clients from Google, GitHub and the OIDC
 provider, and an https address, so it is tried on the server from phase 5, which
 is why that one comes before phase 4.
 
-### 4. Import (written, not yet tried with the real data)
+### 4. Import (done, the real one follows in phase 6)
 
 How to: [pocketbase/import/README.md](../pocketbase/import/README.md).
 
@@ -152,6 +152,10 @@ How to: [pocketbase/import/README.md](../pocketbase/import/README.md).
 
 **Done when** a trial run with real data gives the same members, slots, roles and
 ticks for every WG, and the same rota for the next 10 weeks.
+
+Tried on 27 and 28 December 2026. The WGs in use arrived the same, including the
+rota. What differed were leftovers: members whose account no longer exists, or
+who had left, and WGs nobody lives in any more.
 
 ### 5. Server (running, not yet tried with a test WG)
 

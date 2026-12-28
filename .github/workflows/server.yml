@@ -73,6 +73,9 @@ jobs:
           docker compose up -d --wait --pull never
           curl -fsS "$APP_URL/" | grep flutter_bootstrap.js > /dev/null
           curl -fsS --compressed "$APP_URL/main.dart.wasm" -o /dev/null
+          # Without its fonts the app shows no text.
+          (cd ../build/web && find fonts -type f) | sed "s|.*|url = \"$APP_URL/&\"|" |
+            curl -fsS --parallel -K - > /dev/null
           # The commands from the README: an administrator, then a backup.
           docker compose exec -T chores pocketbase superuser upsert ci@example.com only-for-tests --dir=/data
           json() { curl -fsS -H 'Content-Type: application/json' "$@"; }
