@@ -14,6 +14,7 @@ import '../main.dart';
 import '../data/wg_repository.dart';
 import '../utils/app_version.dart';
 import '../utils/busy.dart';
+import '../widgets/native_switch.dart';
 
 class Settings extends StatefulWidget {
   const Settings({super.key});
@@ -868,6 +869,41 @@ class _SettingsState extends State<Settings> {
     );
   }
 
+  /// A row with something to turn on and off.
+  SettingsTile _switchTile({
+    required Widget? leading,
+    required String title,
+    required bool value,
+    required Future<void> Function(bool value) onChanged,
+  }) {
+    if (!_onIPhone) {
+      return SettingsTile.switchTile(
+        leading: leading,
+        title: Text(title),
+        initialValue: value,
+        onToggle: onChanged,
+      );
+    }
+    // The package would draw the switch of older iOS versions. In here the
+    // other one can go up to the edges of the row, the text keeps its distance.
+    final distance = MediaQuery.textScalerOf(context).scale(12.5);
+    return SettingsTile(
+      leading: leading,
+      titlePadding: const EdgeInsetsDirectional.only(end: 4),
+      title: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: distance),
+              child: Text(title),
+            ),
+          ),
+          NativeSwitch(value: value, onChanged: onChanged, label: title),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     init();
@@ -883,7 +919,6 @@ class _SettingsState extends State<Settings> {
       tileHighlightColor: colors.secondaryContainer,
       dividerColor: colors.outlineVariant,
     );
-    final switchColor = _onIPhone ? colors.primary : null;
     return SelectionArea(child: Scaffold(
       appBar: AppBar(
         title: Text(AppLocalizations.of(context)!.settings),
@@ -907,12 +942,11 @@ class _SettingsState extends State<Settings> {
                 color: Colors.grey,
                 child: Text(AppLocalizations.of(context)!.options, style: TextStyle(color: Theme.of(context).colorScheme.primary))),
             tiles: <SettingsTile>[
-              SettingsTile.switchTile(
-                initialValue: currentActiveValue,
-                activeSwitchColor: switchColor,
+              _switchTile(
+                value: currentActiveValue!,
                 leading: currentActiveIcon,
-                title: Text(AppLocalizations.of(context)!.active),
-                onToggle: (bool value) async {
+                title: AppLocalizations.of(context)!.active,
+                onChanged: (value) async {
                   final saved =
                       await _save(MemberManager.instance.updateActive(value));
                   if (!saved || !mounted) return;
@@ -940,12 +974,11 @@ class _SettingsState extends State<Settings> {
                 choice: currentLanguageValue,
                 onPressed: openLanguageDialog,
               ),
-              SettingsTile.switchTile(
-                initialValue: currentNotificationValue,
-                activeSwitchColor: switchColor,
+              _switchTile(
+                value: currentNotificationValue!,
                 leading: currentNotificationStatus,
-                title: Text(AppLocalizations.of(context)!.notEnable),
-                onToggle: (bool value) async {
+                title: AppLocalizations.of(context)!.notEnable,
+                onChanged: (value) async {
                   // Saved first, so leaving the page early cannot make the
                   // switch disagree with what is actually scheduled.
                   await UserPreferences.setNotificationsBool(value);
