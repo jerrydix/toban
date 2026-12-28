@@ -26,10 +26,10 @@ describe('accounts', () => {
     const days = (exp - Date.now() / 1000) / 86400;
     assert.ok(days > 364 && days <= 365, `${days} days`);
   });
-  it('mails come from Toban and link to the real address', async () => {
+  it('mails come from toban and link to the real address', async () => {
     const { meta } = (await server.admin.send('GET', '/api/settings')).body;
     assert.deepEqual([meta.appName, meta.senderName, meta.appURL, meta.senderAddress],
-      ['Toban', 'Toban', 'https://toban.jeremydix.com', 'chores@jeremydix.com']);
+      ['toban', 'toban', 'https://toban.jeremydix.com', 'chores@jeremydix.com']);
   });
 });
 

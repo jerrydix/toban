@@ -81,7 +81,7 @@
 
 
   "logout": "Logout",
-  "logout_t": "Logout from Toban?",
+  "logout_t": "Logout from toban?",
   "cw": "CW",
   "n_title": "Reminder",
   "n_text": "to finish your chores for the week.",
@@ -91,9 +91,9 @@
   "uname": "Username",
   "email": "Email",
   "pw": "Password",
-  "login": "Login to Toban",
+  "login": "Login to toban",
   "login_b": "Login",
-  "signup": "Sign up to Toban",
+  "signup": "Sign up to toban",
   "signup_b": "Sign up",
   "noAccount": "Don't have an account?",
   "haveAccount": "Already have an account?",

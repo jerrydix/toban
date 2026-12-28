@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="24 24 464 464">
-  <title>Toban</title>
+  <title>toban</title>
   <!-- A Daruma. The face is cut out, so the background shows through: a T that
        is also an upside-down broom, one painted eye and one still empty. -->
   <mask id="face" maskUnits="userSpaceOnUse" x="24" y="24" width="464" height="464">

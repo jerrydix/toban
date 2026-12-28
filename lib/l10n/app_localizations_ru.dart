@@ -239,7 +239,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get logout => 'Выйти';
 
   @override
-  String get logout_t => 'Выйти из Toban?';
+  String get logout_t => 'Выйти из toban?';
 
   @override
   String get cw => 'неделя';
@@ -269,13 +269,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pw => 'Пароль';
 
   @override
-  String get login => 'Войти в Toban';
+  String get login => 'Войти в toban';
 
   @override
   String get login_b => 'Войти';
 
   @override
-  String get signup => 'Зарегистрироваться в Toban';
+  String get signup => 'Зарегистрироваться в toban';
 
   @override
   String get signup_b => 'Зарегистрироваться';

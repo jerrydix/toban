@@ -110,7 +110,7 @@ class MyAppState extends State<MyApp> {
     return DynamicColorBuilder(
         builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
       return MaterialApp(
-        title: 'Toban',
+        title: 'toban',
         theme: setThemeData(lightDynamic, Brightness.light),
         darkTheme: setThemeData(darkDynamic, Brightness.dark),
         themeMode: _themeMode,

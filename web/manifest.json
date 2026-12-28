@@ -1,6 +1,6 @@
 {
-    "name": "Toban",
-    "short_name": "Toban",
+    "name": "toban",
+    "short_name": "toban",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#333b3f",

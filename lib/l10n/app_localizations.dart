@@ -563,7 +563,7 @@ abstract class AppLocalizations {
   /// No description provided for @logout_t.
   ///
   /// In en, this message translates to:
-  /// **'Logout from Toban?'**
+  /// **'Logout from toban?'**
   String get logout_t;
 
   /// No description provided for @cw.
@@ -623,7 +623,7 @@ abstract class AppLocalizations {
   /// No description provided for @login.
   ///
   /// In en, this message translates to:
-  /// **'Login to Toban'**
+  /// **'Login to toban'**
   String get login;
 
   /// No description provided for @login_b.
@@ -635,7 +635,7 @@ abstract class AppLocalizations {
   /// No description provided for @signup.
   ///
   /// In en, this message translates to:
-  /// **'Sign up to Toban'**
+  /// **'Sign up to toban'**
   String get signup;
 
   /// No description provided for @signup_b.

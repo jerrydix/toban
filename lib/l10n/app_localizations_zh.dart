@@ -237,7 +237,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logout => '退出登录';
 
   @override
-  String get logout_t => '退出 Toban？';
+  String get logout_t => '退出 toban？';
 
   @override
   String get cw => '第';
@@ -267,13 +267,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pw => '密码';
 
   @override
-  String get login => '登录 Toban';
+  String get login => '登录 toban';
 
   @override
   String get login_b => '登录';
 
   @override
-  String get signup => '注册 Toban';
+  String get signup => '注册 toban';
 
   @override
   String get signup_b => '注册';

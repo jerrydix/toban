@@ -1,4 +1,4 @@
-# Moving Toban from Firebase to PocketBase
+# Moving toban from Firebase to PocketBase
 
 The app was called Chores until 28 December 2026.
 

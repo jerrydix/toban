@@ -242,7 +242,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get logout => 'Ausloggen';
 
   @override
-  String get logout_t => 'Aus Toban ausloggen?';
+  String get logout_t => 'Aus toban ausloggen?';
 
   @override
   String get cw => 'KW';
@@ -272,13 +272,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pw => 'Passwort';
 
   @override
-  String get login => 'In Toban Einloggen';
+  String get login => 'In toban Einloggen';
 
   @override
   String get login_b => 'Einloggen';
 
   @override
-  String get signup => 'In Toban Registrieren';
+  String get signup => 'In toban Registrieren';
 
   @override
   String get signup_b => 'Registrieren';

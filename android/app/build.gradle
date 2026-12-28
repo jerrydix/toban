@@ -53,7 +53,7 @@ android {
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
-        manifestPlaceholders.put("appLabel", "Toban")
+        manifestPlaceholders.put("appLabel", "toban")
     }
 
     buildTypes {
@@ -61,7 +61,7 @@ android {
         // of replacing it. Nothing else is built this way.
         profile {
             applicationIdSuffix ".test"
-            manifestPlaceholders.put("appLabel", "Toban Test")
+            manifestPlaceholders.put("appLabel", "toban test")
         }
 
         release {
