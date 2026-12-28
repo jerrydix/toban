@@ -20,3 +20,6 @@ Future<Uri> visitProvider(Uri url) async {
 
 /// Only the web app is opened anew with the answer.
 Uri? takeAnswer() => null;
+
+/// Phones have their own way to go back.
+void goBackInBrowser() {}

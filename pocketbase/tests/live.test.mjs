@@ -113,6 +113,25 @@ describe('behind a proxy', () => {
   });
 });
 
+describe('the pages of the web app', () => {
+  const open = async (path) => {
+    const res = await fetch(server.url + path);
+    return [res.status, (await res.text()).includes('<title>toban</title>')];
+  };
+  it('can be opened by their address', async () => {
+    for (const path of ['/', '/overview', '/settings/profile', '/settings/', '/flatmates/abc?x=1']) {
+      assert.deepEqual(await open(path), [200, true], path);
+    }
+  });
+  it('are not what comes for a file or an address that does not exist', async () => {
+    for (const path of ['/fonts/none.woff2', '/none.js', '/api/none', '/api/toban/none']) {
+      assert.deepEqual(await open(path), [404, false], path);
+    }
+    assert.equal((await fetch(`${server.url}/main.dart.wasm`)).status, 200);
+    assert.deepEqual(await open('/_/'), [200, false]);
+  });
+});
+
 describe('a forgotten password', () => {
   it('is reset with the link in the mail, from anywhere', async () => {
     const me = await server.user('Me');

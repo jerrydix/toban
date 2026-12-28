@@ -94,10 +94,18 @@ private struct HomePages: View {
         .task(id: home.isActive) { await Reminders.schedule(isActive: home.isActive) }
     }
 
-    private var settings: some View {
-        Button { showsSettings = true } label: { ProfilePicture(size: 40) }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
+    @ViewBuilder private var settings: some View {
+        let button = Button { showsSettings = true } label: {
+            // The bar makes room for text on both sides. Without it, the glass
+            // is a circle like that of the other buttons.
+            ProfilePicture(size: 36).padding(.horizontal, isGlass ? -12 : 0)
+        }
+        .accessibilityLabel("Settings")
+        if isGlass { button } else { button.buttonStyle(.plain) }
+    }
+
+    private var isGlass: Bool {
+        if #available(iOS 26, *) { true } else { false }
     }
 
     private func page(@ViewBuilder _ content: () -> some View) -> some View {
@@ -112,12 +120,7 @@ private struct HomePages: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.page)
             .toolbar {
-                if #available(iOS 26, *) {
-                    // The picture is the button, without glass around it.
-                    ToolbarItem(placement: .topBarTrailing) { settings }.sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .topBarTrailing) { settings }
-                }
+                ToolbarItem(placement: .topBarTrailing) { settings }
             }
         }
     }

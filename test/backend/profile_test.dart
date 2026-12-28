@@ -6,10 +6,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:chores/data/session.dart';
-import 'package:chores/l10n/app_localizations.dart';
 import 'package:chores/l10n/app_localizations_en.dart';
 import 'package:chores/user_auth/pages/login.dart';
-import 'package:chores/user_auth/wrapper.dart';
 import 'package:chores/views/profile.dart';
 import 'package:chores/views/settings.dart' show Settings;
 import 'package:chores/widgets/dashboard_view.dart';
@@ -109,11 +107,7 @@ void main() {
       },
     ]);
     await Session.signIn(email: ann.email, password: password);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: const Wrapper(),
-    ));
+    await tester.pumpWidget(wholeApp());
     addTearDown(() => tester.pumpWidget(const SizedBox()));
     await waitFor(tester, find.byType(DashboardView));
     expect(

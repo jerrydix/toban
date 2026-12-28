@@ -173,6 +173,94 @@ describe('signing in with a provider', () => {
   });
 });
 
+describe('the picture of somebody who comes through a provider', () => {
+  // Two different ones, as small as they get.
+  const [ONE, TWO] = ['mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==']
+    .map((end) => Buffer.from(
+      `iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42${end}`, 'base64'));
+  const pictureOf = async (user) => {
+    const { body } = await user.get('users', user.id);
+    if (!body.picture) return null;
+    const { token } = (await user.send('POST', '/api/files/token')).body;
+    const res = await fetch(`${server.url}/api/files/users/${user.id}/${body.picture}?token=${token}`);
+    assert.equal(res.status, 200);
+    return Buffer.from(await res.arrayBuffer());
+  };
+  const has = (picture) => {
+    provider.pictures = { '/me': picture };
+    provider.person.picture = `${provider.url}/me`;
+  };
+  /** The same account on the device that has just signed in. */
+  const enter = async (user) => {
+    const { status, body } = await signIn(user);
+    assert.equal(status, 200, JSON.stringify(body));
+    return Object.assign(server.holder(body.token),
+      { id: body.record.id, picture: body.record.picture });
+  };
+
+  it('comes along with a new account, at once', async () => {
+    has(ONE);
+    const me = await enter();
+    assert.match(me.picture, /\.png$/);
+    assert.deepEqual(await pictureOf(me), ONE);
+  });
+  it('is not taken again, whatever happens to either of them', async () => {
+    has(ONE);
+    const me = await enter();
+    has(TWO);
+    assert.equal((await enter()).picture, me.picture);
+    assert.deepEqual(await pictureOf(me), ONE);
+    // Above all not when the user has removed it.
+    await me.edit('users', me.id, { picture: null });
+    assert.equal((await enter()).picture, '');
+    assert.equal(await pictureOf(me), null);
+  });
+  it('leaves alone what the user has chosen, or has chosen to remove', async () => {
+    const me = await server.user();
+    const form = new FormData();
+    form.set('picture', new Blob([TWO], { type: 'image/png' }), 'me.png');
+    await fetch(`${server.url}/api/collections/users/records/${me.id}`,
+      { method: 'PATCH', headers: { Authorization: me.token }, body: form });
+    has(ONE);
+    await enter(me);
+    assert.deepEqual(await pictureOf(me), TWO);
+    await me.edit('users', me.id, { picture: null });
+    await enter();
+    assert.equal(await pictureOf(me), null);
+  });
+  it('comes from the first provider that has one, also when linking it', async () => {
+    const me = await server.user();
+    await enter(me);
+    assert.equal(await pictureOf(me), null);
+    has(ONE);
+    await enter();
+    assert.deepEqual(await pictureOf(me), ONE);
+    // That is no reason to believe that the address is theirs.
+    assert.equal((await me.get('users', me.id)).body.verified, false);
+
+    const other = await server.user();
+    provider.person = { ...provider.person, sub: 'linked-with-picture' };
+    await enter(other);
+    assert.deepEqual(await pictureOf(other), ONE);
+  });
+  it('that cannot be had keeps nobody out, and is tried again', async () => {
+    for (const broken of [undefined, Buffer.from('<svg></svg>')]) {
+      has(broken);
+      assert.equal((await enter()).picture, '');
+    }
+    has(ONE);
+    assert.notEqual((await enter()).picture, '');
+  });
+  it('nobody is told, or can say, whether there has been one', async () => {
+    has(ONE);
+    const me = await enter();
+    const { status, body } = await me.edit('users', me.id, { picture: null, hadPicture: false });
+    assert.equal(status, 200);
+    assert.equal('hadPicture' in body, false);
+    assert.equal((await server.admin.get('users', me.id)).body.hadPicture, true);
+  });
+});
+
 describe('linking a provider to an account', () => {
   const links = async (user) => (await user.list('_externalAuths')).body.items;
   const passwordWorks = async (user) => (await server.anonymous.send('POST',

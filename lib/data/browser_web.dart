@@ -36,3 +36,6 @@ Uri? takeAnswer() {
       .replaceState(window.history.state, '', window.location.pathname);
   return address;
 }
+
+/// The same as pressing the browser's back button.
+void goBackInBrowser() => window.history.back();

@@ -1,10 +1,10 @@
 import 'package:chores/views/overview.dart';
 import 'package:flutter/material.dart';
+import '../app_router.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/breakpoints.dart';
 import '../views/dashboard.dart';
 import '../views/profile.dart';
-import '../views/settings.dart';
 import 'adaptive.dart';
 
 /// Height of the bottom navigation bar.
@@ -55,26 +55,14 @@ class NavBarMetrics extends InheritedWidget {
       oldWidget.windowSize != windowSize;
 }
 
-class NavBar extends StatefulWidget {
-  const NavBar({super.key});
+class NavBar extends StatelessWidget {
+  const NavBar({super.key, required this.tab});
 
-  @override
-  State<StatefulWidget> createState() => _NavBarState();
-}
+  /// Which one of [_tabs] is open.
+  final Place tab;
 
-class _NavBarState extends State<NavBar> {
-  int _currentIndex = 0;
-  final List<Widget> pages = const [Dashboard(), HomePage()];
-
-  Future<void> openSettings() async {
-    Route route = MaterialPageRoute(builder: (context) => const Settings());
-    await Navigator.push(context, route);
-    if (!mounted) return;
-    setState(() {});
-  }
-
-  void _onDestinationSelected(int newIndex) =>
-      setState(() => _currentIndex = newIndex);
+  static const _tabs = [Place.tasks, Place.overview];
+  static const _pages = [Dashboard(), HomePage()];
 
   NavigationBarThemeData get _navBarTheme => NavigationBarThemeData(
     // Use the bundled default font instead of GoogleFonts.openSans, which
@@ -111,13 +99,15 @@ class _NavBarState extends State<NavBar> {
       return NavBarMetrics(
         bodyHeight: constraints.maxHeight,
         windowSize: windowSize,
-        child: IndexedStack(index: _currentIndex, children: pages),
+        child: IndexedStack(index: _tabs.indexOf(tab), children: _pages),
       );
     },
   );
 
   @override
   Widget build(BuildContext context) {
+    final router = AppRouter.of(context);
+    void onDestinationSelected(int index) => router.open(_tabs[index]);
     final destinations = _destinations(context);
     // Measure the window rather than the body: the rail changes the body's
     // width, so deciding from the body would feed back on itself.
@@ -133,7 +123,7 @@ class _NavBarState extends State<NavBar> {
         BarButton.icon(
           icon: const ProfilePicture(size: 34),
           label: AppLocalizations.of(context)!.settings,
-          onPressed: openSettings,
+          onPressed: () => router.open(Place.settings),
         ),
       ],
     );
@@ -147,8 +137,8 @@ class _NavBarState extends State<NavBar> {
         body: Row(
           children: [
             NavigationRail(
-              selectedIndex: _currentIndex,
-              onDestinationSelected: _onDestinationSelected,
+              selectedIndex: _tabs.indexOf(tab),
+              onDestinationSelected: onDestinationSelected,
               extended: windowSize.usesExtendedRail,
               labelType: windowSize.usesExtendedRail
                   ? NavigationRailLabelType.none
@@ -180,9 +170,9 @@ class _NavBarState extends State<NavBar> {
         child: NavigationBarTheme(
           data: _navBarTheme,
           child: NavigationBar(
-            selectedIndex: _currentIndex,
+            selectedIndex: _tabs.indexOf(tab),
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: _onDestinationSelected,
+            onDestinationSelected: onDestinationSelected,
             destinations: [
               for (final d in destinations)
                 NavigationDestination(

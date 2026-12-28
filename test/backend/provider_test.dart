@@ -4,12 +4,12 @@ library;
 import 'dart:async';
 
 import 'package:chores/data/session.dart';
+import 'package:chores/data/wg_repository.dart';
 import 'package:chores/l10n/app_localizations.dart';
 import 'package:chores/l10n/app_localizations_en.dart';
 import 'package:chores/user_auth/pages/login.dart';
 import 'package:chores/user_auth/pages/signup.dart';
 import 'package:chores/user_auth/widgets/auth_button.dart';
-import 'package:chores/user_auth/wrapper.dart';
 import 'package:chores/views/profile.dart';
 import 'package:chores/views/wg_selection.dart';
 import 'package:chores/widgets/dashboard_view.dart';
@@ -51,11 +51,7 @@ void main() {
   Future<void> pumpApp(WidgetTester tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 0.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: const Wrapper(),
-    ));
+    await tester.pumpWidget(wholeApp());
     addTearDown(() => tester.pumpWidget(const SizedBox()));
   }
 
@@ -197,6 +193,8 @@ void main() {
 
     testWidgets('linking goes on where it was started', (tester) async {
       final me = await server.signUp('Ann');
+      await WgRepository.create(
+          name: unique('Flat'), week: thisWeek, roles: const []);
       Session.answer = await leave(tester, toLink: true);
       await pumpApp(tester);
       await waitFor(tester, find.byType(ProfilePage));

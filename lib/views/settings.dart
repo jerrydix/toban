@@ -4,12 +4,12 @@ import 'package:chores/utils/notification_list.dart';
 import 'package:chores/data/userprefs.dart';
 import 'package:chores/utils/chore_assigner.dart';
 import 'package:chores/views/profile.dart';
-import 'package:chores/views/role_task_settings.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:settings_ui/settings_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../app_router.dart';
 import '../main.dart';
 import '../data/wg_repository.dart';
 import '../utils/app_version.dart';
@@ -202,13 +202,6 @@ class _SettingsState extends State<Settings> {
     }
   }
 
-  Future<void> openRoleTaskSettings() async {
-    Route route = MaterialPageRoute(builder: (context) => RoleTaskSettings());
-    await Navigator.push(context, route);
-    if (!mounted) return;
-    setState(() {});
-  }
-
   /// Who is signed in. Leads to where they can change that.
   Widget _profileTile() => StreamBuilder<void>(
         stream: Session.changes,
@@ -225,10 +218,7 @@ class _SettingsState extends State<Settings> {
             subtitle: Text(account?.email ?? '',
                 maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                    builder: (context) => const ProfilePage())),
+            onTap: () => AppRouter.of(context).open(Place.profile),
           );
         },
       );
@@ -310,7 +300,7 @@ class _SettingsState extends State<Settings> {
       dividerColor: colors.outlineVariant,
     );
 
-    return SelectionArea(
+    return SelectablePage(
       child: Scaffold(
         appBar: pageBar(
           context,
@@ -383,7 +373,7 @@ class _SettingsState extends State<Settings> {
               SettingsTile.navigation(
                 leading: const Icon(Icons.view_list_rounded),
                 title: Text(loc.role_task_settings),
-                onPressed: (_) => openRoleTaskSettings(),
+                onPressed: (_) => AppRouter.of(context).open(Place.roles),
               ),
               _choiceTile<AssignmentAlgorithm>(
                 icon: Icons.swap_horiz,

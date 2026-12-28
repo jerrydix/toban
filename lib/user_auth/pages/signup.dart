@@ -46,7 +46,7 @@ class _SignUpPageState extends State<SignUpPage> {
   Widget build(BuildContext context) {
     AppLocalizations loc = AppLocalizations.of(context)!;
 
-    return SelectionArea(child: Scaffold(
+    return SelectablePage(child: Scaffold(
       body: Center(
         // Scrolls because the keyboard leaves too little room for the form.
         child: SingleChildScrollView(

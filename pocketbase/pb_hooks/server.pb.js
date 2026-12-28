@@ -42,6 +42,10 @@ onBootstrap((e) => {
 if ($os.getenv("WEB_DIR")) {
   routerAdd("GET", "/{path...}", $apis.static($os.dirFS($os.getenv("WEB_DIR")), false),
     (e) => {
+      // The pages of the app have addresses of their own, like /settings/profile,
+      // but no files. Unlike them, files have a dot in their name.
+      const path = e.request.pathValue("path");
+      if (/^(?!api\/|_\/)[^.]+$/.test(path)) e.request.setPathValue("path", "index.html");
       e.response.header().set("Cache-Control", "no-cache");
       return e.next();
     }, $apis.gzip());

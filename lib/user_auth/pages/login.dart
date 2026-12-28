@@ -1,8 +1,8 @@
+import 'package:chores/app_router.dart';
 import 'package:chores/user_auth/widgets/provider_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/user_auth/widgets/form_container.dart';
 import 'package:chores/user_auth/auth_flow.dart';
-import 'package:chores/user_auth/pages/signup.dart';
 import 'package:chores/data/session.dart';
 import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
@@ -70,7 +70,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     AppLocalizations loc = AppLocalizations.of(context)!;
 
-    return SelectionArea(
+    return SelectablePage(
       child: Scaffold(
         body: Center(
           // Scrolls because the keyboard leaves too little room for the form.
@@ -142,15 +142,8 @@ class _LoginPageState extends State<LoginPage> {
                         width: 5,
                       ),
                       InkWell(
-                          onTap: () {
-                            // Push, never wipe: Wrapper owns the root
-                            // route and does all post-auth routing, so
-                            // removing it leaves nothing to route with.
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (context) => const SignUpPage()));
-                          },
+                          onTap: () =>
+                              AppRouter.of(context).open(Place.signUp),
                           borderRadius: BorderRadius.circular(8),
                           child: Text(
                             loc.signup_b,

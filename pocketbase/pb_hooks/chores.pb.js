@@ -56,6 +56,7 @@ routerAdd("GET", "/api/toban/signed-in", (e) => {
 onRecordCreate((e) => {
   const name = e.record.getString("name").trim();
   e.record.set("name", name || e.record.email().split("@")[0] || "User");
+  if (e.record.get("picture")) e.record.set("hadPicture", true);
   e.next();
 }, "users");
 
@@ -63,6 +64,7 @@ onRecordCreate((e) => {
 // change, or neither.
 onRecordUpdate((e) => {
   e.record.set("name", e.record.getString("name").trim());
+  if (e.record.get("picture")) e.record.set("hadPicture", true);
   const app = e.app;
   app.runInTransaction((tx) => {
     e.app = tx;
@@ -123,6 +125,26 @@ onRecordAuthWithOAuth2Request((e) => {
   } finally {
     record.setVerified(false);
   }
+}, "users");
+
+// The picture somebody has at the provider, from the first one that has any. Once
+// there has been a picture, only the user changes it, and may do without one.
+onRecordAuthRequest((e) => {
+  const url = e.authMethod === "oauth2" && e.meta?.avatarURL;
+  if (url && !e.record.getBool("hadPicture")) {
+    try {
+      // Not with e.record: it may only look confirmed at the moment, see above.
+      const user = e.app.findRecordById("users", e.record.id);
+      // Google's address asks for a tiny one.
+      user.set("picture", $filesystem.fileFromURL(url.replace(/=s96-c$/, "=s512-c"), 5));
+      e.app.save(user);
+      e.record.set("picture", user.getString("picture"));
+    } catch (error) {
+      // Signing in matters more. There is another chance the next time.
+      e.app.logger().warn("No picture from the provider", "error", `${error}`);
+    }
+  }
+  e.next();
 }, "users");
 
 // Deleting an account, say from the dashboard, frees its slot and takes an

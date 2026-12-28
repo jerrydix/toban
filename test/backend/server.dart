@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:chores/app_router.dart';
 import 'package:chores/data/backend.dart';
 import 'package:chores/data/session.dart';
+import 'package:chores/l10n/app_localizations.dart';
 import 'package:chores/member_manager.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketbase/pocketbase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +44,13 @@ Future<void> waitFor(WidgetTester tester, Finder finder,
   }
   fail('Timed out waiting for $finder${gone ? ' to go away' : ''}');
 }
+
+/// All pages, put together as in main.dart.
+Widget wholeApp([AppRouter? router]) => MaterialApp.router(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      routerConfig: (router ?? AppRouter()).config,
+    );
 
 /// A real PocketBase with this project's rules and functions, for one test
 /// file. Run pocketbase/fetch.sh once to get it.

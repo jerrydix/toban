@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:animations/animations.dart';
+import '../app_router.dart';
 import 'checklist.dart';
 import 'navigation_bar.dart' as nav_bar;
 import 'ring.dart';
@@ -54,6 +55,7 @@ class _SecondaryCardState extends State<SecondaryCard> {
       for (int i = 0; i < data.titles.length; i++)
         _MemberCard(
           key: ValueKey(data.ids[i]),
+          place: Place.flatmate(data.ids[i]),
           name: data.titles[i],
           roles: data.roles[i],
           items: data.items[i],
@@ -68,6 +70,8 @@ class _SecondaryCardState extends State<SecondaryCard> {
 
 /// One housemate's progress; opens the list of their chores.
 class _MemberCard extends StatefulWidget {
+  /// The opened page.
+  final Place place;
   final String name;
   final List<String> roles;
   final List<ChecklistItem> items;
@@ -78,6 +82,7 @@ class _MemberCard extends StatefulWidget {
 
   const _MemberCard({
     super.key,
+    required this.place,
     required this.name,
     required this.roles,
     required this.items,
@@ -102,6 +107,49 @@ class _MemberCardState extends State<_MemberCard> {
   /// not change along with it.
   late final _shown = ValueNotifier(widget);
 
+  /// Null in a test of the card alone. It then opens and closes by itself.
+  AppRouter? _router;
+  late VoidCallback _openContainer;
+  bool _isOpen = false;
+
+  /// The opened page, from when it has been built.
+  ModalRoute<Object?>? _page;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = AppRouter.maybeOf(context);
+    if (router == _router) return;
+    _router?.removeListener(_followSoon);
+    _router = router?..addListener(_followSoon);
+    if (router != null) _followSoon();
+  }
+
+  /// Once the pages above and below are the ones that belong to the new place.
+  void _followSoon() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+
+  /// Opens or closes the page, as the router says. It may have come there with
+  /// the browser's back or forward button, and not through this card.
+  void _follow() {
+    if (!mounted) return;
+    final isWanted = _router!.place == widget.place;
+    final page = _page;
+    if (isWanted && !_isOpen) {
+      _isOpen = true;
+      _openContainer();
+    } else if (!isWanted && _isOpen && page != null && page.isActive) {
+      final navigator = page.navigator!;
+      page.isCurrent ? navigator.pop() : navigator.removeRoute(page);
+    }
+  }
+
+  void _onClosed() {
+    _isOpen = false;
+    _page = null;
+    _router?.closed(widget.place);
+  }
+
   @override
   void didUpdateWidget(_MemberCard oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -113,17 +161,20 @@ class _MemberCardState extends State<_MemberCard> {
 
   @override
   void dispose() {
+    _router?.removeListener(_followSoon);
     _shown.dispose();
     super.dispose();
   }
 
-  Future<void> _open(VoidCallback openContainer) async {
+  Future<void> _open() async {
     // A second tap during the head start would open the page twice.
     if (_opening) return;
     _opening = true;
     await Future<void>.delayed(_inkHeadStart);
     _opening = false;
-    if (mounted) openContainer();
+    if (!mounted) return;
+    final router = _router;
+    router == null ? _openContainer() : router.open(widget.place);
   }
 
   @override
@@ -149,38 +200,47 @@ class _MemberCardState extends State<_MemberCard> {
         // The InkWell below takes the tap instead: OpenContainer reacts to it
         // without any ink.
         tappable: false,
-        closedBuilder: (context, openContainer) => SizedBox(
-          width: widget.width,
-          height: widget.height,
-          child: InkWell(
-            onTap: () => _open(openContainer),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(widget.name),
-                const SizedBox(height: 10),
-                Ring(
-                  value: done,
-                  max: items.length,
-                  size: 50,
-                  strokeWidth: 5,
-                  color: colors.primary,
-                  fullColor: colors.tertiary,
-                  backColor: colors.outline,
-                ),
-              ],
+        // Tells the router that this is no dialog.
+        routeSettings: RouteSettings(name: widget.place.path),
+        onClosed: (_) => _onClosed(),
+        closedBuilder: (context, openContainer) {
+          _openContainer = openContainer;
+          return SizedBox(
+            width: widget.width,
+            height: widget.height,
+            child: InkWell(
+              onTap: _open,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(widget.name),
+                  const SizedBox(height: 10),
+                  Ring(
+                    value: done,
+                    max: items.length,
+                    size: 50,
+                    strokeWidth: 5,
+                    color: colors.primary,
+                    fullColor: colors.tertiary,
+                    backColor: colors.outline,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
-        openBuilder: (context, _) => ValueListenableBuilder(
-          valueListenable: _shown,
-          builder: (context, shown, _) => ChecklistPage(
-            title: shown.name,
-            roles: shown.roles,
-            items: shown.items,
-            householdHasChores: shown.householdHasChores,
-          ),
-        ),
+          );
+        },
+        openBuilder: (context, _) {
+          _page = ModalRoute.of(context);
+          return ValueListenableBuilder(
+            valueListenable: _shown,
+            builder: (context, shown, _) => ChecklistPage(
+              title: shown.name,
+              roles: shown.roles,
+              items: shown.items,
+              householdHasChores: shown.householdHasChores,
+            ),
+          );
+        },
       ),
     );
   }

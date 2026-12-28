@@ -60,6 +60,30 @@ AppBar pageBar(
   );
 }
 
+/// A page with text that can be selected.
+///
+/// Only from when it is on top for the first time. On the web, it can be opened
+/// together with a page above it. It is then not laid out, and a [SelectionArea]
+/// would fail to find its way around.
+class SelectablePage extends StatefulWidget {
+  const SelectablePage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<SelectablePage> createState() => _SelectablePageState();
+}
+
+class _SelectablePageState extends State<SelectablePage> {
+  bool _wasOnTop = false;
+
+  @override
+  Widget build(BuildContext context) {
+    _wasOnTop = _wasOnTop || (ModalRoute.isCurrentOf(context) ?? true);
+    return _wasOnTop ? SelectionArea(child: widget.child) : widget.child;
+  }
+}
+
 /// What a list has to leave free at its end, so that its last row can be moved
 /// out from under the round button of the page.
 double roomForButton(BuildContext context) =>

@@ -8,7 +8,6 @@ import 'package:chores/l10n/app_localizations_en.dart';
 import 'package:chores/member_manager.dart';
 import 'package:chores/user_auth/pages/login.dart';
 import 'package:chores/user_auth/pages/signup.dart';
-import 'package:chores/user_auth/wrapper.dart';
 import 'package:chores/views/role_task_settings.dart';
 import 'package:chores/views/settings.dart' show Settings;
 import 'package:chores/views/wg_selection.dart';
@@ -53,11 +52,7 @@ void main() {
     // The test font is about twice as wide as real text.
     tester.platformDispatcher.textScaleFactorTestValue = 0.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: const Wrapper(),
-    ));
+    await tester.pumpWidget(wholeApp());
     addTearDown(() => tester.pumpWidget(const SizedBox()));
   }
 

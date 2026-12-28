@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:chores/app_router.dart';
 import 'package:chores/data/session.dart';
 import 'package:chores/data/wg_repository.dart';
 import 'package:chores/member_manager.dart';
 import 'package:chores/user_auth/pages/login.dart';
-import 'package:chores/views/profile.dart';
 import 'package:chores/views/wg_selection.dart';
 import 'package:chores/widgets/navigation_bar.dart';
 import 'package:flutter/material.dart';
@@ -14,7 +14,12 @@ import 'package:flutter/material.dart';
 /// The only place that decides this. Signing in, joining or leaving just change
 /// the session, here or on another device, and this follows.
 class Wrapper extends StatefulWidget {
-  const Wrapper({super.key});
+  const Wrapper({super.key, required this.router, required this.tab});
+
+  final AppRouter router;
+
+  /// What to show of the WG.
+  final Place tab;
 
   @override
   State<Wrapper> createState() => _WrapperState();
@@ -29,7 +34,9 @@ class _WrapperState extends State<Wrapper> {
   void initState() {
     super.initState();
     _changes = Session.changes.listen((_) {
-      if (mounted) setState(_sync);
+      if (!mounted) return;
+      setState(_sync);
+      widget.router.check();
     });
     _sync();
     Session.renew();
@@ -42,8 +49,7 @@ class _WrapperState extends State<Wrapper> {
     if (!await Session.isLinking()) {
       Session.answer = null; // nobody here asked for it
     } else if (mounted) {
-      await Navigator.push(context,
-          MaterialPageRoute<void>(builder: (context) => const ProfilePage()));
+      widget.router.open(Place.profile);
     }
   }
 
@@ -79,6 +85,6 @@ class _WrapperState extends State<Wrapper> {
     if (account == null) return const LoginPage();
     if (account.wgId == null) return const WGSelection();
     // Keyed by WG so switching to another one loads it from scratch.
-    return NavBar(key: ValueKey(account.wgId));
+    return NavBar(key: ValueKey(account.wgId), tab: widget.tab);
   }
 }

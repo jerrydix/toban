@@ -116,6 +116,8 @@ export async function startServer({ env = {}, dir: existing } = {}) {
     url,
     admin,
     anonymous: client(),
+    /** Whoever was given this token. */
+    holder: client,
     ADMIN,
     PASSWORD,
     /** A new account, signed in. */

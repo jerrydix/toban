@@ -10,13 +10,14 @@ import { fileURLToPath } from 'node:url';
 export const CLIENT = { id: 'chores-client', secret: 'only-for-tests' };
 
 /**
- * [person] is who signs in next: { sub, email, email_verified, name }. Null
- * stands for somebody who presses "cancel".
+ * [person] is who signs in next: { sub, email, email_verified, name, picture }.
+ * Null stands for somebody who presses "cancel". [pictures] are the files behind
+ * the addresses in `picture`: { '/me.png': <Buffer> }.
  */
 export async function startProvider({ port = 0, person = null, returnTo } = {}) {
   const codes = new Map();
   const tokens = new Map();
-  const provider = { person, lastRequest: null };
+  const provider = { person, lastRequest: null, pictures: {} };
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, provider.url);
@@ -74,6 +75,8 @@ export async function startProvider({ port = 0, person = null, returnTo } = {}) 
       // GitHub lists the addresses separately when the profile hides them.
       return json(200, url.pathname === '/userinfo/emails' ? found.emails : found);
     }
+    const picture = provider.pictures[url.pathname];
+    if (picture) return res.end(picture);
     return json(404, {});
   });
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));

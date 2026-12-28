@@ -1,9 +1,10 @@
-import 'package:chores/user_auth/wrapper.dart';
 import 'package:chores/utils/notification_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'l10n/app_localizations.dart';
 import 'package:dynamic_color/dynamic_color.dart';
+import 'app_router.dart';
 import 'data/backend.dart';
 import 'data/browser.dart';
 import 'data/session.dart';
@@ -12,6 +13,9 @@ import 'utils/brand_colors.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Addresses like /overview instead of /#/overview. The server knows them, see
+  // pocketbase/pb_hooks/server.pb.js.
+  usePathUrlStrategy();
   // Brings back the session, which decides what the first screen is.
   await connectBackend();
   await Session.rememberPicture();
@@ -37,6 +41,7 @@ class MyApp extends StatefulWidget {
 }
 
 class MyAppState extends State<MyApp> {
+  final _router = AppRouter(navigatorKey: MyApp.navigatorKey);
   ThemeMode? _themeMode;
   Locale? _locale;
 
@@ -104,17 +109,15 @@ class MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
         builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
-      return MaterialApp(
+      return MaterialApp.router(
         title: 'toban',
         theme: setThemeData(lightDynamic, Brightness.light),
         darkTheme: setThemeData(darkDynamic, Brightness.dark),
         themeMode: _themeMode,
-        navigatorKey: MyApp.navigatorKey,
+        routerConfig: _router.config,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: _locale,
-        home:
-            const Wrapper(), //check if persisted login, then go to home page, if not go to register / login page
       );
     });
   }
