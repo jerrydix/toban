@@ -196,6 +196,7 @@
   "invite": "邀请室友",
   "invite_text": "让室友用手机相机扫描此码，或将链接发送给他们。",
   "invite_until": "有效期至{date}",
+  "invite_copy": "复制邀请码",
   "invite_link": "复制链接",
   "invite_new": "新邀请码",
   "invite_new_t": "生成新的邀请码？",

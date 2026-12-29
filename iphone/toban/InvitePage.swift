@@ -8,6 +8,7 @@ struct InvitePage: View {
     @State private var invite: Invite?
     /// Why there is no code to show.
     @State private var failure: (any Error)?
+    @State private var hasCopied = false
     @State private var isRenewing = false
     @State private var problem: Problem?
 
@@ -35,9 +36,14 @@ struct InvitePage: View {
         Section {
             VStack(spacing: 16) {
                 QRCode(text: invite.link.absoluteString).frame(maxWidth: 240)
-                Text(verbatim: Invite.readable(invite.code))
-                    .font(.title2.monospaced().weight(.semibold))
-                    .textSelection(.enabled)
+                HStack(spacing: 0) {
+                    Text(verbatim: Invite.readable(invite.code))
+                        .font(.title2.monospaced().weight(.semibold))
+                        .textSelection(.enabled)
+                    copyButton(invite)
+                }
+                // As wide as the button, so that the code is in the middle.
+                .padding(.leading, 44)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
@@ -50,6 +56,21 @@ struct InvitePage: View {
             ShareLink("Share Link", item: invite.link)
             Button("New Code", systemImage: "arrow.clockwise") { isRenewing = true }
         }
+    }
+
+    private func copyButton(_ invite: Invite) -> some View {
+        Button {
+            UIPasteboard.general.string = Invite.readable(invite.code)
+            hasCopied = true
+        } label: {
+            Label(hasCopied ? "Copied" : "Copy Code", systemImage: hasCopied ? "checkmark" : "doc.on.doc")
+                .labelStyle(.iconOnly)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        // Or a tap anywhere in the row would do.
+        .buttonStyle(.borderless)
     }
 
     @ViewBuilder private var placeholder: some View {
@@ -77,6 +98,7 @@ struct InvitePage: View {
     private func renew() async {
         do {
             invite = try await session.invite(renew: true)
+            hasCopied = false
         } catch Invite.Refusal.full {
             invite = nil
             failure = Invite.Refusal.full

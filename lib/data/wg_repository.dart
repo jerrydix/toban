@@ -23,6 +23,22 @@ String? inviteCodeIn(String text) {
   return code.isEmpty ? null : code;
 }
 
+/// How long the codes of pb_hooks/wg.js are.
+const inviteCodeLength = 8;
+
+/// What there is of a code once somebody has turned [before] into [text], by
+/// typing or by pasting.
+String enteredCode(String text, {String before = ''}) {
+  // A whole code or link that was pasted replaces what was there.
+  final added = text.startsWith(before) ? text.substring(before.length) : text;
+  final pasted = inviteCodeIn(added) ?? '';
+  final code =
+      pasted.length >= inviteCodeLength ? pasted : inviteCodeIn(text) ?? '';
+  return code.length > inviteCodeLength
+      ? code.substring(0, inviteCodeLength)
+      : code;
+}
+
 /// [code] in two parts, which are easier to read and to type.
 String readableCode(String code) {
   final half = code.length ~/ 2;

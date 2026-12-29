@@ -593,6 +593,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get invite_copy => '复制邀请码';
+
+  @override
   String get invite_link => '复制链接';
 
   @override

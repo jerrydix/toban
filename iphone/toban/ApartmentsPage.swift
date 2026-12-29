@@ -5,6 +5,7 @@ import TobanKit
 /// code, or create one.
 struct ApartmentsPage: View {
     @Environment(Session.self) private var session
+    /// As much of it as there is in the boxes.
     @State private var code = ""
     /// Where the code leads, for as long as the user has not decided.
     @State private var found: Found?
@@ -22,15 +23,12 @@ struct ApartmentsPage: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Invite Code", text: $code)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .monospaced()
-                        .submitLabel(.join)
-                        .onSubmit(lookUp)
-                    if ScanPage.isSupported {
-                        Button("Scan QR Code", systemImage: "qrcode.viewfinder") { isScanning = true }
-                    }
+                    InviteCodeField(code: $code, submit: lookUp)
+                        // Far enough in for the round corners of the row not to cut it.
+                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                        .listRowBackground(Color.clear)
+                } header: {
+                    Text("Invite Code")
                 } footer: {
                     if let problem {
                         ProblemText(problem)
@@ -40,7 +38,12 @@ struct ApartmentsPage: View {
                         )
                     }
                 }
-                .listRowBackground(Color.row)
+                if ScanPage.isSupported {
+                    Section {
+                        Button("Scan QR Code", systemImage: "qrcode.viewfinder") { isScanning = true }
+                    }
+                    .listRowBackground(Color.row)
+                }
                 Section {
                     Button("Create new shared apartment", systemImage: "plus") { isCreating = true }
                 }
@@ -59,7 +62,7 @@ struct ApartmentsPage: View {
                     if isBusy {
                         ProgressView()
                     } else {
-                        Button("Join", action: lookUp).disabled(Invite.code(in: code) == nil)
+                        Button("Join", action: lookUp).disabled(code.count < Invite.codeLength)
                     }
                 }
             }
@@ -93,14 +96,14 @@ struct ApartmentsPage: View {
     private func goOn() {
         guard let next else { return }
         self.next = nil
-        code = Invite.readable(next)
+        code = Invite.entered(next)
         // The new code takes away the old problem first.
         Task { lookUp() }
     }
 
     /// Says where the code leads before anything happens.
     private func lookUp() {
-        guard let code = Invite.code(in: code) else { return }
+        guard code.count == Invite.codeLength else { return }
         run { found = Found(name: try await session.apartment(for: code), code: code) }
     }
 

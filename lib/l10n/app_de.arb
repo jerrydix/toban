@@ -198,6 +198,7 @@
   "invite": "Mitbewohner einladen",
   "invite_text": "Lass deine Mitbewohner das mit der Kamera ihres Handys scannen oder schick ihnen den Link.",
   "invite_until": "Gültig bis {date}",
+  "invite_copy": "Code kopieren",
   "invite_link": "Link kopieren",
   "invite_new": "Neuer Code",
   "invite_new_t": "Neuen Code erstellen?",

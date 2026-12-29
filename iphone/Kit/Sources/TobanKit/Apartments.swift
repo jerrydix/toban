@@ -19,6 +19,18 @@ public struct Invite: Equatable, Sendable {
         return code.isEmpty ? nil : code
     }
 
+    /// How long the codes of pb_hooks/wg.js are.
+    public static let codeLength = 8
+
+    /// What there is of a code once somebody has turned `old` into `text`, by
+    /// typing or by pasting.
+    public static func entered(_ text: String, after old: String = "") -> String {
+        // A whole code or link that was pasted replaces what was there.
+        let added = text.hasPrefix(old) ? String(text.dropFirst(old.count)) : text
+        let pasted = code(in: added) ?? ""
+        return String((pasted.count >= codeLength ? pasted : code(in: text) ?? "").prefix(codeLength))
+    }
+
     /// Why nobody can move in: the apartment is full, or there is none for the
     /// code. The names are what the server calls it.
     public enum Refusal: String, Error { case full, missing }

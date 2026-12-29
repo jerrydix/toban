@@ -44,13 +44,13 @@ class InviteDialog extends StatefulWidget {
 class _InviteDialogState extends State<InviteDialog> {
   late Invite _invite = widget.invite;
 
-  /// Said on the button. A message at the bottom of the page would be behind
-  /// this dialog.
-  bool _hasCopied = false;
+  /// What has been copied, to say so on the button. A message at the bottom of
+  /// the page would be behind this dialog.
+  String? _copied;
 
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: '${_invite.link}'));
-    if (mounted) setState(() => _hasCopied = true);
+  Future<void> _copy(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) setState(() => _copied = text);
   }
 
   Future<void> _renew() async {
@@ -66,7 +66,7 @@ class _InviteDialogState extends State<InviteDialog> {
     if (invite == null) return Navigator.pop(context);
     setState(() {
       _invite = invite;
-      _hasCopied = false;
+      _copied = null;
     });
   }
 
@@ -74,6 +74,8 @@ class _InviteDialogState extends State<InviteDialog> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final code = readableCode(_invite.code);
+    final link = '${_invite.link}';
     final expires =
         MaterialLocalizations.of(context).formatShortDate(_invite.expires);
     return AlertDialog(
@@ -88,24 +90,41 @@ class _InviteDialogState extends State<InviteDialog> {
             const SizedBox(height: 16),
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: QrCode('${_invite.link}'),
+              child: QrCode(link),
             ),
-            const SizedBox(height: 16),
-            SelectionArea(
-              child: Text(readableCode(_invite.code),
-                  style: theme.textTheme.headlineSmall
-                      ?.copyWith(letterSpacing: 2)),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SelectionArea(
+                      child: Text(code,
+                          style: theme.textTheme.headlineSmall
+                              ?.copyWith(letterSpacing: 2)),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => _copy(code),
+                  tooltip: _copied == code ? loc.copied : loc.invite_copy,
+                  color: theme.colorScheme.primary,
+                  icon: Icon(_copied == code ? Icons.check : Icons.copy,
+                      size: 20),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
             Text(loc.invite_until(expires),
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             Wrap(alignment: WrapAlignment.center, children: [
               TextButton.icon(
-                onPressed: _copy,
-                icon: Icon(_hasCopied ? Icons.check : Icons.copy, size: 18),
-                label: Text(_hasCopied ? loc.copied : loc.invite_link),
+                onPressed: () => _copy(link),
+                icon:
+                    Icon(_copied == link ? Icons.check : Icons.link, size: 18),
+                label: Text(_copied == link ? loc.copied : loc.invite_link),
               ),
               TextButton.icon(
                 onPressed: _renew,

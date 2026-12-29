@@ -618,6 +618,9 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get invite_copy => 'Code kopieren';
+
+  @override
   String get invite_link => 'Link kopieren';
 
   @override

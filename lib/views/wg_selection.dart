@@ -6,6 +6,7 @@ import 'package:chores/l10n/app_localizations.dart';
 import '../data/wg_repository.dart';
 import '../utils/busy.dart';
 import '../widgets/adaptive.dart';
+import '../widgets/invite_code_field.dart';
 import 'package:week_of_year/date_week_extensions.dart';
 
 /// Default roles & chores seeded into a new WG when "use template" is checked.
@@ -72,7 +73,8 @@ class WGSelection extends StatefulWidget {
 class _WGSelectionState extends State<WGSelection> {
   bool useWgTemplate = false;
   final _wgNameController = TextEditingController();
-  final _code = TextEditingController();
+  final _code = InviteCodeController();
+  final _codeFocus = FocusNode();
 
   @override
   void initState() {
@@ -80,7 +82,7 @@ class _WGSelectionState extends State<WGSelection> {
     final invite = openedInvite;
     if (invite == null) return;
     openedInvite = null;
-    _code.text = readableCode(invite);
+    _code.text = invite;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _join();
     });
@@ -90,6 +92,7 @@ class _WGSelectionState extends State<WGSelection> {
   void dispose() {
     _wgNameController.dispose();
     _code.dispose();
+    _codeFocus.dispose();
     super.dispose();
   }
 
@@ -99,7 +102,7 @@ class _WGSelectionState extends State<WGSelection> {
     try {
       final code = inviteCodeIn(await scanInvite(pb.buildURL('/')));
       if (code == null || !mounted) return;
-      _code.text = readableCode(code);
+      _code.text = code;
       await _join();
     } on SignInCancelled {
       return;
@@ -112,8 +115,8 @@ class _WGSelectionState extends State<WGSelection> {
   /// Says where the code leads, and moves in if the user wants that. Wrapper
   /// follows the session, which then has a WG, and replaces this page.
   Future<void> _join() async {
-    final code = inviteCodeIn(_code.text);
-    if (code == null) return;
+    if (!_code.isComplete) return _codeFocus.requestFocus();
+    final code = _code.text;
     final loc = AppLocalizations.of(context)!;
     final showError = messageTo(context);
     FocusScope.of(context).unfocus();
@@ -261,21 +264,13 @@ class _WGSelectionState extends State<WGSelection> {
                 const SizedBox(height: 16),
                 Text(loc.join_hint, textAlign: TextAlign.center),
                 const SizedBox(height: 24),
-                TextField(
+                Text(loc.invite_code,
+                    style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 8),
+                InviteCodeField(
                   controller: _code,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textCapitalization: TextCapitalization.characters,
-                  textInputAction: TextInputAction.done,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 20, letterSpacing: 2),
-                  onSubmitted: (_) => _join(),
-                  decoration: InputDecoration(
-                    labelText: loc.invite_code,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
+                  focusNode: _codeFocus,
+                  onSubmitted: _join,
                 ),
                 const SizedBox(height: 16),
                 MainButton(label: loc.join, onPressed: _join),

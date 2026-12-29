@@ -612,7 +612,10 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get invite_link => 'Копировать ссылку';
+  String get invite_copy => 'Скопировать код';
+
+  @override
+  String get invite_link => 'Скопировать ссылку';
 
   @override
   String get invite_new => 'Новый код';

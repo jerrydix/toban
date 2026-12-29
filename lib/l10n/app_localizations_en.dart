@@ -614,6 +614,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get invite_copy => 'Copy code';
+
+  @override
   String get invite_link => 'Copy link';
 
   @override

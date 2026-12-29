@@ -1238,6 +1238,12 @@ abstract class AppLocalizations {
   /// **'Valid until {date}'**
   String invite_until(String date);
 
+  /// No description provided for @invite_copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get invite_copy;
+
   /// No description provided for @invite_link.
   ///
   /// In en, this message translates to:

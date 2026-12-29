@@ -73,6 +73,15 @@ struct HouseholdTests {
         #expect(Invite.code(in: text) == "ABCD2345")
         #expect(Invite.readable("ABCD2345") == "ABCD-2345")
         #expect(Invite.code(in: " - ") == nil)
+        for old in ["", "WX", "WXYZ6789"] { #expect(Invite.entered(old + text, after: old) == "ABCD2345") }
+    }
+
+    @Test func typingFillsTheBoxes() {
+        #expect(Invite.entered("ab") == "AB")
+        #expect(Invite.entered("ABc", after: "AB") == "ABC")
+        #expect(Invite.entered("ABCD-", after: "ABCD") == "ABCD")
+        #expect(Invite.entered("ABCD2345x", after: "ABCD2345") == "ABCD2345")
+        #expect(Invite.entered("", after: "A") == "")
     }
 
     @Test func whatFlatmatesChangeArrives() async throws {

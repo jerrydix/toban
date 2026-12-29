@@ -253,6 +253,7 @@
       }
     }
   },
+  "invite_copy": "Copy code",
   "invite_link": "Copy link",
   "invite_new": "New code",
   "invite_new_t": "Make a new code?",

@@ -616,6 +616,9 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
+  String get invite_copy => 'Αντιγραφή κωδικού';
+
+  @override
   String get invite_link => 'Αντιγραφή συνδέσμου';
 
   @override
