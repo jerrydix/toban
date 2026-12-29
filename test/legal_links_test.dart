@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('German pages for German, English ones for everybody else', () {
-    const server = 'https://toban.jeremydix.com';
+    const server = 'https://toban.eu';
     expect('${legalPage('privacy', const Locale('de'))}',
         '$server/privacy.html#de');
     expect(

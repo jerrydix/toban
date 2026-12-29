@@ -15,9 +15,9 @@ void main() {
       'ABCD2345',
       ' abcd-2345 ',
       'abcd 2345',
-      'https://toban.jeremydix.com/join/ABCD2345',
-      'https://toban.jeremydix.com/join/abcd-2345?from=chat#top',
-      'Move in with us: https://toban.jeremydix.com/join/ABCD2345 :)',
+      'https://toban.eu/join/ABCD2345',
+      'https://toban.eu/join/abcd-2345?from=chat#top',
+      'Move in with us: https://toban.eu/join/ABCD2345 :)',
       'com.jeremydix.toban://join/ABCD2345',
     ]) {
       expect(inviteCodeIn(text), 'ABCD2345', reason: text);
@@ -34,7 +34,7 @@ void main() {
     for (final pasted in [
       'wxyz-6789',
       ' WXYZ6789 ',
-      'https://toban.jeremydix.com/join/WXYZ6789',
+      'https://toban.eu/join/WXYZ6789',
     ]) {
       for (final before in ['', 'AB', 'ABCD2345']) {
         expect(enteredCode('$before$pasted', before: before), 'WXYZ6789');
@@ -96,7 +96,7 @@ void main() {
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null));
-    const link = 'https://toban.jeremydix.com/join/ABCD2345';
+    const link = 'https://toban.eu/join/ABCD2345';
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -138,7 +138,7 @@ void main() {
       await show(Scaffold(
           body: InviteDialog((
         code: 'ABCD2345',
-        link: Uri.parse('https://toban.jeremydix.com/join/ABCD2345'),
+        link: Uri.parse('https://toban.eu/join/ABCD2345'),
         expires: DateTime(2027, 1, 5),
       ))));
       expect(find.text('ABCD-2345'), findsOneWidget);

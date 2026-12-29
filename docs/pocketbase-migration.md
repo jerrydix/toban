@@ -28,7 +28,7 @@ Afterwards nothing in the app or the pipeline uses Firebase.
 
 | Question | Answer |
 |---|---|
-| Address | `https://toban.jeremydix.com` (at first `chores.jeremydix.com`), for both the web app and the backend. Goes to the new server right away: nobody uses the web app at the moment, and the old one stays at `chores-4725c.web.app` |
+| Address | `https://toban.eu` (at first `chores.jeremydix.com`, then `toban.jeremydix.com`), for both the web app and the backend. Goes to the new server right away: nobody uses the web app at the moment, and the old one stays at `chores-4725c.web.app` |
 | Existing accounts and WGs | All move over |
 | Sign-in | Email, Google, GitHub and OIDC. Apple stays off: it needs the paid developer membership |
 | Mail | Password resets come from `chores@jeremydix.com` |

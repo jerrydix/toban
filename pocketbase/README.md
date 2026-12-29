@@ -71,6 +71,32 @@ docker compose pull && docker compose up -d --wait
 To go back to an older version, set `TAG` in `.env` to the commit it was built
 from. Not across a new file in `pb_migrations/`: restore a backup for that.
 
+**Move to another address.** The phone apps have the address built in, and
+keep the old one until they are updated. So both have to work for a while:
+
+1. Point the new address at the server in DNS, and add it to the reverse proxy
+   next to the old one.
+2. Add the new return address at every [sign-in provider](#sign-in-providers),
+   and keep the old one. Let the mail provider send for the new domain, then
+   change the sender in the dashboard under Settings → Mail settings.
+3. Set `APP_URL` in `.env` and start again. From now on all
+   [passkeys](#passkeys-and-codes) have to be set up again.
+4. Change the address in `lib/data/backend.dart` and `iphone/toban/TobanApp.swift`
+   and release the apps. Not before the new address answers.
+5. Let the old address lead to the new one, all but `/api/`, which the apps that
+   are not updated yet still use. With Caddy:
+
+   ```
+   old.example.com {
+       handle /api/* {
+           reverse_proxy 127.0.0.1:8090
+       }
+       handle {
+           redir https://new.example.com{uri} permanent
+       }
+   }
+   ```
+
 **Mail** only goes to people who forgot their password, or sign in from somewhere
 new. Without `SMTP_HOST` everything else works. The mail provider has to be
 allowed to send for the address in DNS (SPF and DKIM), or mails end up as spam.
@@ -132,7 +158,7 @@ They all ask for a return address (also called callback or redirect). It is
 always the same, and **not** the one PocketBase's own guide mentions:
 
 ```
-https://toban.jeremydix.com/api/toban/signed-in
+https://toban.eu/api/toban/signed-in
 ```
 
 | | Where to register | Good to know |

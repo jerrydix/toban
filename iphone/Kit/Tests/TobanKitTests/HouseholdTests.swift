@@ -63,8 +63,8 @@ struct HouseholdTests {
     }
 
     @Test(arguments: [
-        "ABCD2345", " abcd-2345 ", "https://toban.jeremydix.com/join/ABCD2345",
-        "Move in with us: https://toban.jeremydix.com/join/abcd-2345?from=chat :)",
+        "ABCD2345", " abcd-2345 ", "https://toban.eu/join/ABCD2345",
+        "Move in with us: https://toban.eu/join/abcd-2345?from=chat :)",
         "com.jeremydix.toban://join/ABCD2345",
     ])
     func findsTheCode(text: String) {

@@ -9,4 +9,4 @@ Users can customize roles, tasks, and the rotation algorithm to suit their speci
 - Server: PocketBase, in [pocketbase](pocketbase/README.md)
 
 # Link
-[toban Web-Client](https://toban.jeremydix.com)
+[toban Web-Client](https://toban.eu)

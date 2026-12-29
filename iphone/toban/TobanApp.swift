@@ -25,7 +25,7 @@ extension URL {
             // For a test server on the Mac: launch with `-server http://…`.
             if let other = UserDefaults.standard.string(forKey: "server") { return URL(string: other)! }
         #endif
-        return URL(string: "https://toban.jeremydix.com")!
+        return URL(string: "https://toban.eu")!
     }
 }
 
