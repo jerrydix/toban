@@ -290,6 +290,7 @@ private struct SignInForm<Fields: View, Below: View, Action: View, Footer: View>
                 HStack(spacing: 5) { footer }
                     .font(.subheadline)
                     .padding(.top, 8)
+                LegalLinks()
             }
             .frame(maxWidth: 400)
             .padding(24)
@@ -305,6 +306,26 @@ private struct SignInForm<Fields: View, Below: View, Action: View, Footer: View>
                 if let first { try await session.enter(code: code, after: first) }
             }
         }
+    }
+}
+
+/// Where an account can be created, people have to be able to read these first.
+private struct LegalLinks: View {
+    var body: some View {
+        ViewThatFits {
+            HStack(spacing: 8) {
+                WebPageLink("Privacy Policy", page: "privacy", reach: 14)
+                Text(verbatim: "·").accessibilityHidden(true)
+                WebPageLink("Terms of Use", page: "terms", reach: 14)
+            }
+            VStack(spacing: 16) {
+                WebPageLink("Privacy Policy", page: "privacy", reach: 8)
+                WebPageLink("Terms of Use", page: "terms", reach: 8)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .tint(.secondary)
     }
 }
 

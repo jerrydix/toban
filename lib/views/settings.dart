@@ -15,6 +15,7 @@ import '../data/wg_repository.dart';
 import '../utils/app_version.dart';
 import '../utils/busy.dart';
 import '../widgets/adaptive.dart';
+import '../widgets/legal_links.dart';
 
 class Settings extends StatefulWidget {
   const Settings({super.key});
@@ -137,6 +138,8 @@ class _SettingsState extends State<Settings> {
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface,
                       )),
+                  makeLink(AppLocalizations.of(context)!.privacy_policy,
+                      legalPage('privacy', Localizations.localeOf(context))),
                   makeLink('GitHub', _ghurl),
                   makeLink('Itch.io', _itchurl),
                   makeLink('LinkedIn', _linkedinurl),

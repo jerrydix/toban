@@ -585,4 +585,10 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get code_too_late => 'Πέρασε πολλή ώρα. Συνδέσου ξανά.';
+
+  @override
+  String get privacy_policy => 'Πολιτική απορρήτου';
+
+  @override
+  String get terms => 'Όροι χρήσης';
 }

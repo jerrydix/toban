@@ -1189,6 +1189,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That took too long. Please sign in again.'**
   String get code_too_late;
+
+  /// No description provided for @privacy_policy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacy_policy;
+
+  /// No description provided for @terms.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of use'**
+  String get terms;
 }
 
 class _AppLocalizationsDelegate

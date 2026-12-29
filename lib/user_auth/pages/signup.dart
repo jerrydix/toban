@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import '../../l10n/app_localizations.dart';
 import '../../widgets/adaptive.dart';
+import '../../widgets/legal_links.dart';
 import '../auth_flow.dart';
 import '../widgets/provider_buttons.dart';
 
@@ -113,7 +114,8 @@ class _SignUpPageState extends State<SignUpPage> {
                         borderRadius: BorderRadius.circular(8),
                         child: Text(loc.login_b, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),))
                   ],
-                )
+                ),
+                const LegalLinks(),
               ],
             ),
           ),

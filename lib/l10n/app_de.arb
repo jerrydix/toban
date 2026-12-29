@@ -189,5 +189,7 @@
   "recovery_codes_text": "Falls du deine Authenticator-App verlierst, kannst du dich stattdessen mit einem dieser Codes anmelden. Jeder funktioniert einmal. Speichere sie jetzt, sie werden nicht noch einmal angezeigt.",
   "code_wrong": "Dieser Code stimmt nicht.",
   "code_wait": "Zu viele falsche Codes. Bitte warte eine Weile und versuche es noch einmal.",
-  "code_too_late": "Das hat zu lange gedauert. Bitte melde dich noch einmal an."
+  "code_too_late": "Das hat zu lange gedauert. Bitte melde dich noch einmal an.",
+  "privacy_policy": "Datenschutzerklärung",
+  "terms": "Nutzungsbedingungen"
 }

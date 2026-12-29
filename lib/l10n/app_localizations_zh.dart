@@ -563,4 +563,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get code_too_late => '已超时，请重新登录。';
+
+  @override
+  String get privacy_policy => '隐私政策';
+
+  @override
+  String get terms => '使用条款';
 }

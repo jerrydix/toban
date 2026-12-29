@@ -580,4 +580,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get code_too_late => 'Прошло слишком много времени. Войдите ещё раз.';
+
+  @override
+  String get privacy_policy => 'Политика конфиденциальности';
+
+  @override
+  String get terms => 'Условия использования';
 }

@@ -230,5 +230,7 @@
   "recovery_codes_text": "If you lose your authenticator app, you can sign in with one of these instead. Each works once. Save them now, they will not be shown again.",
   "code_wrong": "This code is not right.",
   "code_wait": "Too many wrong codes. Please wait a while and try again.",
-  "code_too_late": "That took too long. Please sign in again."
+  "code_too_late": "That took too long. Please sign in again.",
+  "privacy_policy": "Privacy policy",
+  "terms": "Terms of use"
 }

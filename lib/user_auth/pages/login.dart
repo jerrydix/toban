@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:keybinder/keybinder.dart';
 import '../../l10n/app_localizations.dart';
 import '../../widgets/adaptive.dart';
+import '../../widgets/legal_links.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -155,6 +156,7 @@ class _LoginPageState extends State<LoginPage> {
                           ))
                     ],
                   ),
+                  const LegalLinks(),
                 ],
               ),
             ),

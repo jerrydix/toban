@@ -187,5 +187,7 @@
   "recovery_codes_text": "如果您丢失了身份验证器应用，可以用其中一个代码登录。每个代码只能使用一次。请立即保存，它们不会再次显示。",
   "code_wrong": "验证码不正确。",
   "code_wait": "错误次数过多，请稍后再试。",
-  "code_too_late": "已超时，请重新登录。"
+  "code_too_late": "已超时，请重新登录。",
+  "privacy_policy": "隐私政策",
+  "terms": "使用条款"
 }

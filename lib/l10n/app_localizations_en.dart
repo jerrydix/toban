@@ -583,4 +583,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get code_too_late => 'That took too long. Please sign in again.';
+
+  @override
+  String get privacy_policy => 'Privacy policy';
+
+  @override
+  String get terms => 'Terms of use';
 }
