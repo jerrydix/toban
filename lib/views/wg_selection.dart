@@ -1,7 +1,6 @@
-
+import 'package:chores/data/backend.dart';
+import 'package:chores/data/browser.dart';
 import 'package:chores/data/session.dart';
-import 'package:chores/widgets/load_failed.dart';
-import 'package:chores/widgets/wg_list_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/l10n/app_localizations.dart';
 import '../data/wg_repository.dart';
@@ -61,6 +60,8 @@ List<Map<String, dynamic>> buildTemplateRolesConfig(AppLocalizations loc) {
   ];
 }
 
+/// For somebody who does not live anywhere yet: join a WG with a code, or create
+/// one.
 class WGSelection extends StatefulWidget {
   const WGSelection({super.key});
 
@@ -69,23 +70,71 @@ class WGSelection extends StatefulWidget {
 }
 
 class _WGSelectionState extends State<WGSelection> {
-
-  Map<String, int> entries = {};
   bool useWgTemplate = false;
   final _wgNameController = TextEditingController();
-  // Held here, not created in build(): a new stream per rebuild would drop
-  // the list back to the loading spinner each time.
-  final _wgs = WgRepository.watchAll();
+  final _code = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    final invite = openedInvite;
+    if (invite == null) return;
+    openedInvite = null;
+    _code.text = readableCode(invite);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _join();
+    });
   }
 
   @override
   void dispose() {
     _wgNameController.dispose();
+    _code.dispose();
     super.dispose();
+  }
+
+  Future<void> _scan() async {
+    final loc = AppLocalizations.of(context)!;
+    final showError = messageTo(context);
+    try {
+      final code = inviteCodeIn(await scanInvite(pb.buildURL('/')));
+      if (code == null || !mounted) return;
+      _code.text = readableCode(code);
+      await _join();
+    } on SignInCancelled {
+      return;
+    } catch (e) {
+      debugPrint('Scanning an invite failed: $e');
+      showError(loc.something_wrong);
+    }
+  }
+
+  /// Says where the code leads, and moves in if the user wants that. Wrapper
+  /// follows the session, which then has a WG, and replaces this page.
+  Future<void> _join() async {
+    final code = inviteCodeIn(_code.text);
+    if (code == null) return;
+    final loc = AppLocalizations.of(context)!;
+    final showError = messageTo(context);
+    FocusScope.of(context).unfocus();
+    try {
+      final name =
+          await runWithSpinner(context, () => WgRepository.lookUp(code));
+      if (!mounted) return;
+      if (!await confirm(context, title: loc.join_t(name), action: loc.join)) {
+        return;
+      }
+      if (!mounted) return;
+      await runWithSpinner(context, () => WgRepository.join(code));
+    } on InviteRefusal catch (refusal) {
+      showError(switch (refusal) {
+        InviteRefusal.full => loc.wg_full,
+        InviteRefusal.missing => loc.invite_invalid,
+      });
+    } catch (e) {
+      debugPrint('Joining the WG failed: $e');
+      showError(isUnreachable(e) ? loc.no_connection : loc.something_wrong);
+    }
   }
 
   Future<void> _logout() async {
@@ -162,9 +211,8 @@ class _WGSelectionState extends State<WGSelection> {
                           duration: const Duration(seconds: 2),
                         ));
 
-                    final String? wgID;
                     try {
-                      wgID = await runWithSpinner(
+                      await runWithSpinner(
                           context,
                           () => WgRepository.create(
                                 name: wgName,
@@ -178,10 +226,6 @@ class _WGSelectionState extends State<WGSelection> {
                       showError(loc.something_wrong);
                       return;
                     }
-                    if (wgID == null) {
-                      showError(loc.wg_exists);
-                      return;
-                    }
 
                     // Close this dialog and stop there: Wrapper sees the new WG
                     // in the session and routes to NavBar itself.
@@ -193,53 +237,72 @@ class _WGSelectionState extends State<WGSelection> {
         });
   }
 
-    @override
-    Widget build(BuildContext context) {
-      return StreamBuilder<List<WgEntry>>(
-        stream: _wgs,
-        builder: (BuildContext context, AsyncSnapshot<List<WgEntry>> snapshot) {
-          return Scaffold(
-            appBar: pageBar(
-              context,
-              title: Text(AppLocalizations.of(context)!.select_wg),
-              actions: [
-                BarButton.text(
-                  label: AppLocalizations.of(context)!.logout,
-                  onPressed: _logout,
-                  raised: true,
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    const wide = Size(double.infinity, 45);
+    return Scaffold(
+      appBar: pageBar(
+        context,
+        title: Text(loc.join_wg),
+        actions: [
+          BarButton.text(label: loc.logout, onPressed: _logout, raised: true),
+        ],
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 400),
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              children: [
+                Icon(Icons.home_outlined, size: 56, color: colors.primary),
+                const SizedBox(height: 16),
+                Text(loc.join_hint, textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: _code,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.done,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 20, letterSpacing: 2),
+                  onSubmitted: (_) => _join(),
+                  decoration: InputDecoration(
+                    labelText: loc.invite_code,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                MainButton(label: loc.join, onPressed: _join),
+                if (canScan) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _scan,
+                    style: OutlinedButton.styleFrom(minimumSize: wide),
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: Text(loc.scan_qr),
+                  ),
+                ],
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Divider(),
+                ),
+                OutlinedButton.icon(
+                  onPressed: openNewWGDialog,
+                  style: OutlinedButton.styleFrom(minimumSize: wide),
+                  icon: const Icon(Icons.add),
+                  label: Text(loc.new_wg),
                 ),
               ],
             ),
-            body: switch (snapshot.data) {
-              // No button: the list appears once there is a connection.
-              _ when snapshot.hasError => LoadFailed(error: snapshot.error),
-              null => const Center(child: CircularProgressIndicator()),
-              final wgs => ListView.separated(
-                  padding: EdgeInsets.only(bottom: roomForButton(context)),
-                  itemCount: wgs.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    final wg = wgs[index];
-                    return WGListTile(
-                      key: ValueKey(wg.id),
-                      id: wg.id,
-                      name: wg.name,
-                      count: wg.count,
-                      maxMembers: wg.maxMembers,
-                    );
-                  },
-                  separatorBuilder: (BuildContext context, int index) =>
-                      const Divider(
-                    indent: 10,
-                    endIndent: 10,
-                  ),
-                ),
-            },
-            floatingActionButton: FloatingActionButton(
-              onPressed: openNewWGDialog,
-              child: const Icon(Icons.add),
-            ),
-          );
-        },
-      );
-    }
+          ),
+        ),
+      ),
+    );
   }
+}

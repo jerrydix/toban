@@ -39,8 +39,9 @@ Afterwards nothing in the app or the pipeline uses Firebase.
 | Firestore | PocketBase | Change |
 |---|---|---|
 | Firebase Auth + `users/{uid}` | `users` | One record instead of two. `wg` is empty instead of `-1` when there is no WG |
-| `wgs/{id}`: name, count, maxMembers | `wgs` | Only what the WG picker shows. Name is unique in the database |
+| `wgs/{id}`: name, count, maxMembers | `wgs` | Only what somebody with an invite code gets to see |
 | `wgs/{id}`: week, tasks, roles, algorithm | `wg_plans`, one per WG | New: split off, so outsiders can no longer read a WG's chores |
+| – | `invites`, at most one per WG | New: `code` lets others move in until `expires`. Only the server reads it |
 | `wgs/{id}/members/{uid}` | `members` | `user` is unique, and so is `wg` + `slot`. Replaces the `memberIDs` list |
 
 Records get new ids, because PocketBase does not accept Firebase's format. The
@@ -51,7 +52,7 @@ rota does not change: it goes by slot order and role order, not by id.
 | Collection | Read | Write from the app |
 |---|---|---|
 | `users` | yourself: `id = @request.auth.id` | yourself, but never `wg`: `... && @request.body.wg:isset = false` |
-| `wgs` | anyone signed in | nobody, only through the server functions below |
+| `wgs` | `@request.auth.wg != "" && id = @request.auth.wg` | nobody, only through the server functions below |
 | `wg_plans` | `@request.auth.wg != "" && wg = @request.auth.wg` | same, and only algorithm and repeat window |
 | `members` | `@request.auth.wg != "" && wg = @request.auth.wg` | your own record, and only `active` |
 
@@ -65,8 +66,10 @@ transaction on the server.
 
 | Call | Does |
 |---|---|
-| `POST /api/toban/wgs` | Creates a WG, or reports that the name is taken |
-| `POST /api/toban/wgs/{id}/join` | Takes the lowest free slot; says joined, full or missing |
+| `POST /api/toban/wgs` | Creates a WG |
+| `POST /api/toban/invite` | Gives the WG's invite code, valid for a week; `renew` replaces it |
+| `POST /api/toban/invited` | Says the name of the WG that a code is for; or full or missing |
+| `POST /api/toban/join` | Takes the lowest free slot in the WG of a code; says joined, full or missing |
 | `POST /api/toban/leave` | Leaves, and deletes the WG when it is empty |
 | `POST /api/toban/ticks` | Changes only the ticks sent, so housemates don't overwrite each other |
 | `POST /api/toban/roles` | Saves roles. The app sends the old name of anything renamed, so its tick is kept |

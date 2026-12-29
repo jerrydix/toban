@@ -80,12 +80,10 @@ struct Problem {
 
     init(_ error: any Error) {
         switch error {
-        case Apartments.Refusal.nameTaken:
-            self.init(title: "This name is already taken. Please choose another one.")
-        case Apartments.Refusal.full:
+        case Invite.Refusal.full:
             self.init(title: "This WG is full, you cannot join.")
-        case Apartments.Refusal.missing:
-            self.init(title: "This WG no longer exists.")
+        case Invite.Refusal.missing:
+            self.init(title: "This code is not valid.", message: "Please ask for a new one.")
         case _ where isUnreachable(error):
             self.init(title: "No connection to the server.")
         default:

@@ -7,7 +7,7 @@ Why and how we get there: [docs/pocketbase-migration.md](../docs/pocketbase-migr
 |---|---|
 | `pb_migrations/` | The database and who may read and write what |
 | `pb_hooks/chores.pb.js` | The addresses the app calls |
-| `pb_hooks/wg.js` | What they do: create, join, leave, tick, save roles, new week |
+| `pb_hooks/wg.js` | What they do: create, invite, join, leave, tick, save roles, new week |
 | `pb_hooks/signin.pb.js` | Passkeys, codes from an authenticator app, new passwords |
 | `server/` | The program itself, in Go: PocketBase, and the libraries that check passkeys ([go-webauthn](https://github.com/go-webauthn/webauthn)) and codes ([otp](https://github.com/pquerna/otp)) |
 | `pb_hooks/server.pb.js` | What only matters on a real server: limits, mail, backups, the web app's files |

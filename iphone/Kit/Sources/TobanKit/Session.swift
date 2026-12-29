@@ -55,8 +55,15 @@ public struct Passkey: Identifiable, Equatable, Sendable, Decodable {
         let record = try decoder.container(keyedBy: CodingKeys.self)
         id = try record.decode(String.self, forKey: .id)
         name = try record.decode(String.self, forKey: .name)
-        created = try Date(
-            record.decode(String.self, forKey: .created),
+        created = try Date(serverTime: record.decode(String.self, forKey: .created))
+    }
+}
+
+extension Date {
+    /// Reads how the server writes a time.
+    init(serverTime text: String) throws {
+        try self.init(
+            text,
             strategy: .iso8601.year().month().day().dateTimeSeparator(.space).time(includingFractionalSeconds: true))
     }
 }
@@ -86,6 +93,10 @@ public final class Session {
 
     /// The user's picture, if they have chosen one.
     public var picture: Data? { shown?.data }
+
+    /// The code of the invite that the app was opened with, for as long as it has
+    /// not been used.
+    public var openedInvite: String?
 
     /// The picture on this phone, which can be an older one than `account` says
     /// until the new one has arrived.

@@ -1,7 +1,7 @@
 // What the server functions do, including two people doing it at once.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { household, ROLES, startServer, WEEK, weekIn } from './server.mjs';
+import { household, inviteOf, ROLES, startServer, WEEK, weekIn } from './server.mjs';
 
 let server;
 before(async () => { server = await startServer(); });
@@ -38,12 +38,11 @@ describe('create', () => {
     const plan = await server.plan(body.id);
     assert.deepEqual([plan.ticks, plan.roles], [{}, []]);
   });
-  it('refuses a name that is taken, also when two pick it at once', async () => {
-    const both = await people(2);
-    const answers = await Promise.all(both.map((u) =>
+  it('does not tell that somebody else has the same name', async () => {
+    const answers = await Promise.all((await people(2)).map((u) =>
       u.call('wgs', { name: 'Same name', week: WEEK, roles: [] })));
-    assert.deepEqual(answers.map((a) => a.status).sort(), [200, 409]);
-    assert.equal(answers.find((a) => a.status === 409).body.result, 'taken');
+    assert.deepEqual(answers.map((a) => a.status), [200, 200]);
+    assert.notEqual(answers[0].body.id, answers[1].body.id);
   });
   it('leaves nothing behind when something is wrong', async () => {
     const [anna] = await people(1);
@@ -67,19 +66,125 @@ describe('create', () => {
   });
 });
 
+describe('invite', () => {
+  /** As if the code had been made some days ago. */
+  const expireIn = async (wg, ms) => {
+    const { body } = await server.admin.send('GET',
+      `/api/collections/invites/records?filter=${encodeURIComponent(`wg="${wg}"`)}`);
+    await server.admin.edit('invites', body.items[0].id,
+      { expires: new Date(Date.now() + ms).toISOString() });
+  };
+
+  it('is the same code for everybody who lives there, for a week', async () => {
+    const [a, b] = await people(2);
+    await household(a, b);
+    const answers = await Promise.all([a, b, a].map((u) => u.call('invite')));
+    const [{ code }] = answers.map((x) => x.body);
+    assert.match(code, /^[2-9B-DF-HJKMNP-TV-Z]{8}$/);
+    for (const { status, body } of answers) {
+      assert.deepEqual([status, body.code], [200, code]);
+      const days = (Date.parse(body.expires) - Date.now()) / 864e5;
+      assert.ok(days > 6.99 && days <= 7, `${days}`);
+    }
+  });
+  it('is different for each WG', async () => {
+    const [a, b] = await people(2);
+    await Promise.all([household(a), household(b)]);
+    assert.notEqual(await inviteOf(a), await inviteOf(b));
+  });
+  it('says where it leads, however it was typed', async () => {
+    const [a, guest] = await people(2);
+    const wg = await household(a);
+    const { name } = (await server.admin.get('wgs', wg)).body;
+    const code = await inviteOf(a);
+    for (const typed of [code, code.toLowerCase(), `${code.slice(0, 4)}-${code.slice(4)}`,
+      ` ${code.slice(0, 4)} ${code.slice(4)}\n`]) {
+      assert.deepEqual(await guest.call('invited', { code: typed }),
+        { status: 200, body: { name } }, typed);
+    }
+    // Asking is not joining.
+    assert.equal(await wgOf(guest), '');
+  });
+  it('a wrong code leads nowhere', async () => {
+    const [a, guest] = await people(2);
+    const wg = await household(a);
+    const code = await inviteOf(a);
+    for (const wrong of ['', undefined, null, 'ABCDEFGH', code.slice(1), `${code}2`, wg, '%', {}, [code, code]]) {
+      for (const path of ['invited', 'join']) {
+        assert.deepEqual(await guest.call(path, { code: wrong }),
+          { status: 404, body: { result: 'missing' } }, `${path} ${JSON.stringify(wrong)}`);
+      }
+    }
+    assert.equal(await wgOf(guest), '');
+  });
+  it('a new code replaces the old one', async () => {
+    const [a, guest] = await people(2);
+    await household(a);
+    const old = await inviteOf(a);
+    const { body } = await a.call('invite', { renew: true });
+    assert.notEqual(body.code, old);
+    assert.equal((await guest.call('join', { code: old })).body.result, 'missing');
+    assert.equal(await inviteOf(a), body.code);
+    assert.equal((await guest.call('join', { code: body.code })).status, 200);
+  });
+  it('runs out, and asking again makes a new one', async () => {
+    const [a, guest] = await people(2);
+    const wg = await household(a);
+    const old = await inviteOf(a);
+    await expireIn(wg, -1000);
+    for (const path of ['invited', 'join']) {
+      assert.equal((await guest.call(path, { code: old })).body.result, 'missing');
+    }
+    assert.notEqual(await inviteOf(a), old);
+  });
+  it('asking again before that gives it another week', async () => {
+    const [a] = await people(1);
+    const wg = await household(a);
+    const code = await inviteOf(a);
+    await expireIn(wg, 3600e3);
+    const { body } = await a.call('invite');
+    assert.equal(body.code, code);
+    assert.ok(Date.parse(body.expires) - Date.now() > 6.99 * 864e5);
+  });
+  it('whoever moves out cannot come back with it', async () => {
+    const [a, b] = await people(2);
+    await household(a, b);
+    const code = await inviteOf(b);
+    await b.call('leave');
+    assert.equal((await b.call('join', { code })).body.result, 'missing');
+    assert.notEqual(await inviteOf(a), code);
+  });
+  it('there is none for a full WG, and none without a WG', async () => {
+    const [a, b, c, d, late] = await people(5);
+    await household(a, b, c);
+    const code = await inviteOf(a);
+    await d.call('join', { code });
+    assert.deepEqual(await a.call('invite'), { status: 409, body: { result: 'full' } });
+    assert.deepEqual(await late.call('invited', { code }),
+      { status: 409, body: { result: 'full' } });
+    assert.deepEqual(await late.call('invite'), { status: 409, body: { result: 'no_wg' } });
+  });
+});
+
 describe('join and leave', () => {
   it('fills the slots in order, then says full', async () => {
     const [a, b, c, d, late] = await people(5);
-    const wg = await household(a, b, c, d);
+    const wg = await household(a);
+    const code = await inviteOf(a);
+    for (const user of [b, c, d]) {
+      assert.deepEqual(await user.call('join', { code }),
+        { status: 200, body: { result: 'joined', id: wg } });
+    }
     assert.deepEqual(await slots(wg), [0, 1, 2, 3]);
-    assert.deepEqual(await late.call(`wgs/${wg}/join`),
+    assert.deepEqual(await late.call('join', { code }),
       { status: 409, body: { result: 'full' } });
     assert.equal(await wgOf(late), '');
   });
   it('ten people at once: three get in, each with their own slot', async () => {
     const [owner, ...rest] = await people(11);
     const wg = await household(owner);
-    const answers = await Promise.all(rest.map((u) => u.call(`wgs/${wg}/join`)));
+    const code = await inviteOf(owner);
+    const answers = await Promise.all(rest.map((u) => u.call('join', { code })));
     assert.equal(answers.filter((a) => a.body.result === 'joined').length, 3);
     assert.equal(answers.filter((a) => a.body.result === 'full').length, 7);
     assert.deepEqual(await slots(wg), [0, 1, 2, 3]);
@@ -88,19 +193,22 @@ describe('join and leave', () => {
   it('the same person joining five times at once takes one slot', async () => {
     const [a, b] = await people(2);
     const wg = await household(a);
-    await Promise.all(Array.from({ length: 5 }, () => b.call(`wgs/${wg}/join`)));
+    const code = await inviteOf(a);
+    await Promise.all(Array.from({ length: 5 }, () => b.call('join', { code })));
     assert.deepEqual(await slots(wg), [0, 1]);
     assert.equal(await count(wg), 2);
   });
-  it('a WG that is gone is reported', async () => {
-    const [a] = await people(1);
-    assert.deepEqual(await a.call('wgs/doesnotexist123/join'),
-      { status: 404, body: { result: 'missing' } });
+  it('knowing the id of a WG is not enough', async () => {
+    const [a, b] = await people(2);
+    const wg = await household(a);
+    assert.equal((await b.call(`wgs/${wg}/join`)).status, 404);
+    assert.equal(await wgOf(b), '');
   });
   it('you cannot be in two WGs', async () => {
     const [a, b] = await people(2);
-    const [first, second] = [await household(a), await household(b)];
-    assert.equal((await a.call(`wgs/${second}/join`)).body.result, 'already_in_wg');
+    const [first] = [await household(a), await household(b)];
+    const code = await inviteOf(b);
+    assert.equal((await a.call('join', { code })).body.result, 'already_in_wg');
     assert.equal(await wgOf(a), first);
   });
   it('leaving frees the slot for the next one', async () => {
@@ -109,7 +217,7 @@ describe('join and leave', () => {
     assert.equal((await b.call('leave')).status, 200);
     assert.equal(await wgOf(b), '');
     assert.deepEqual([await slots(wg), await count(wg)], [[0, 2], 2]);
-    await d.call(`wgs/${wg}/join`);
+    await d.call('join', { code: await inviteOf(a) });
     assert.equal((await server.members(wg)).find((m) => m.user === d.id).slot, 1);
   });
   it('the last one out takes the WG and the plan along', async () => {
@@ -118,6 +226,8 @@ describe('join and leave', () => {
     await Promise.all([a.call('leave'), b.call('leave')]);
     assert.equal((await server.admin.get('wgs', wg)).status, 404);
     assert.equal(await server.plan(wg), undefined);
+    const { body } = await server.admin.list('invites');
+    assert.ok(!body.items.some((invite) => invite.wg === wg));
     assert.deepEqual([await wgOf(a), await wgOf(b)], ['', '']);
   });
   it('leaving twice is harmless', async () => {

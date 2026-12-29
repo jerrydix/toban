@@ -165,14 +165,22 @@ export const ROLES = [
   { name: 'Bathroom', tasks: [{ name: 'Sink' }] },
 ];
 
+/** The code that lets others move in with [user]. */
+export async function inviteOf(user) {
+  const { status, body } = await user.call('invite');
+  if (status !== 200) throw new Error(`No code: ${JSON.stringify(body)}`);
+  return body.code;
+}
+
 let wgCounter = 0;
 /** A WG with the given users in it, the first one having created it. */
 export async function household(...users) {
   const { status, body } = await users[0].call('wgs',
     { name: `Flat ${wgCounter++}`, week: WEEK, roles: ROLES });
   if (status !== 200) throw new Error(`No WG: ${JSON.stringify(body)}`);
+  const code = users.length > 1 && await inviteOf(users[0]);
   for (const user of users.slice(1)) {
-    const joined = await user.call(`wgs/${body.id}/join`);
+    const joined = await user.call('join', { code });
     if (joined.status !== 200) throw new Error(`Not joined: ${JSON.stringify(joined)}`);
   }
   return body.id;

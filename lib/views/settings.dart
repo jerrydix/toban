@@ -3,6 +3,7 @@ import 'package:chores/data/session.dart';
 import 'package:chores/utils/notification_list.dart';
 import 'package:chores/data/userprefs.dart';
 import 'package:chores/utils/chore_assigner.dart';
+import 'package:chores/views/invite_dialog.dart';
 import 'package:chores/views/profile.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -368,6 +369,11 @@ class _SettingsState extends State<Settings> {
               ),
             ]),
             _section(loc.wg_settings, [
+              SettingsTile.navigation(
+                leading: const Icon(Icons.person_add),
+                title: Text(loc.invite),
+                onPressed: (_) => showInvite(context),
+              ),
               SettingsTile.navigation(
                 leading: const Icon(Icons.logout),
                 title: Text(loc.leave_wg),

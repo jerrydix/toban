@@ -93,6 +93,9 @@ public final class Household {
         members.filter { $0.active && $0.user != userID }.map { Person(id: $0.user, name: $0.name) }
     }
 
+    /// Whether nobody else lives here, not even somebody who is away.
+    public var livesAlone: Bool { members.count == 1 }
+
     /// Everybody who is available to work, the user first.
     public var people: [Person] {
         (me.map { $0.active ? [Person(id: $0.user, name: $0.name)] : [] } ?? []) + flatmates

@@ -1,7 +1,7 @@
 // Who may read and write what, straight through the API and past the app.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { household, startServer } from './server.mjs';
+import { household, inviteOf, startServer } from './server.mjs';
 
 let server, alice, bob, carol, dave, wg, otherWg, plan;
 
@@ -74,11 +74,19 @@ describe('users', () => {
 });
 
 describe('wgs', () => {
-  it('everybody signed in sees all WGs, but only name and places', async () => {
-    const { body } = await dave.list('wgs');
-    assert.equal(body.items.length, 2);
-    assert.deepEqual(Object.keys(body.items[0]).sort(), ['collectionId',
-      'collectionName', 'count', 'created', 'id', 'maxMembers', 'name', 'updated']);
+  it('you see the one you live in and no other', async () => {
+    for (const [user, own] of [[alice, wg], [bob, wg], [carol, otherWg]]) {
+      assert.deepEqual((await user.list('wgs')).body.items.map((w) => w.id), [own]);
+    }
+    refused(await carol.get('wgs', wg));
+  });
+  it('without a WG you see none, not even with its id or name', async () => {
+    refused(await dave.get('wgs', wg));
+    for (const query of ['', `?filter=${encodeURIComponent('name ~ "Flat"')}`,
+      `?filter=${encodeURIComponent(`id = "${wg}"`)}`, '?sort=name&skipTotal=1']) {
+      const { body } = await dave.send('GET', `/api/collections/wgs/records${query}`);
+      assert.deepEqual(body.items, [], query);
+    }
   });
   it('without signing in you see none', async () => {
     assert.deepEqual((await server.anonymous.list('wgs')).body.items, []);
@@ -91,6 +99,30 @@ describe('wgs', () => {
       refused(await user.edit('wgs', wg, { count: 0 }));
       refused(await user.edit('wgs', wg, { maxMembers: 99 }));
       refused(await user.remove('wgs', wg));
+    }
+  });
+});
+
+describe('invites', () => {
+  it('nobody gets to see or change them past the server, not even a member', async () => {
+    const code = await inviteOf(alice);
+    const { body } = await server.admin.list('invites');
+    const { id } = body.items.find((invite) => invite.code === code);
+    for (const user of [alice, carol, dave, server.anonymous]) {
+      refused(await user.list('invites'));
+      refused(await user.get('invites', id));
+      refused(await user.edit('invites', id, { code: 'MINE' }));
+      refused(await user.remove('invites', id));
+      refused(await user.add('invites',
+        { wg: otherWg, code: 'MINE', expires: '2099-01-01 00:00:00.000Z' }));
+    }
+  });
+  it('cannot be guessed with a filter', async () => {
+    const code = await inviteOf(alice);
+    for (const user of [alice, dave]) {
+      const { status, body } = await user.send('GET', '/api/collections/wgs/records?filter='
+        + encodeURIComponent(`invites_via_wg.code ~ "${code.slice(0, 1)}"`));
+      assert.ok(status !== 200 || body.items.length === 0);
     }
   });
 });
@@ -109,10 +141,11 @@ describe('wg_plans', () => {
     assert.deepEqual((await server.anonymous.list('wg_plans')).body.items, []);
   });
   it('outsiders cannot read them through another collection', async () => {
-    const { body } = await dave.send('GET',
-      '/api/collections/wgs/records?expand=wg_plans_via_wg,members_via_wg');
-    assert.equal(body.items.length, 2);
-    for (const item of body.items) assert.deepEqual(item.expand ?? {}, {});
+    for (const user of [dave, carol]) {
+      const { body } = await user.send('GET',
+        '/api/collections/wgs/records?expand=wg_plans_via_wg,members_via_wg');
+      assert.ok(!JSON.stringify(body.items).includes(wg));
+    }
   });
   it('outsiders cannot guess them with a filter', async () => {
     const filter = encodeURIComponent('wg_plans_via_wg.roles ~ "Kitchen"');
@@ -187,8 +220,8 @@ describe('members', () => {
 });
 
 describe('server functions', () => {
-  const calls = () => [['wgs', { name: 'X', week: 1, roles: [] }], [`wgs/${wg}/join`],
-    ['leave'], ['ticks', { ticks: {} }], ['roles', { roles: [] }], ['week', { week: 1 }]];
+  const calls = () => [['wgs', { name: 'X', week: 1, roles: [] }], ['join', { code: 'X' }],
+    ['invited', { code: 'X' }], ['leave'], ['invite'], ['ticks', { ticks: {} }], ['roles', { roles: [] }], ['week', { week: 1 }]];
   it('need a signed-in user', async () => {
     for (const [path, body] of calls()) {
       assert.equal((await server.anonymous.call(path, body)).status, 401, path);
@@ -202,7 +235,7 @@ describe('server functions', () => {
     assert.equal((await server.plan(otherWg)).ticks.Kitchen.Dishes, true);
   });
   it('say so when you have no WG', async () => {
-    for (const [path, body] of calls().slice(3)) {
+    for (const [path, body] of calls().slice(4)) {
       assert.deepEqual(await dave.call(path, body),
         { status: 409, body: { result: 'no_wg' } }, path);
     }
@@ -211,7 +244,7 @@ describe('server functions', () => {
 
 it('after leaving, the WG is closed to you', async () => {
   const guest = await server.user('Guest');
-  await guest.call(`wgs/${wg}/join`);
+  await guest.call('join', { code: await inviteOf(alice) });
   assert.equal((await guest.get('wg_plans', plan.id)).status, 200);
   await guest.call('leave');
   refused(await guest.get('wg_plans', plan.id));

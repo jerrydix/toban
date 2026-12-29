@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'data/browser.dart';
 import 'data/session.dart';
+import 'data/wg_repository.dart';
 import 'user_auth/pages/signup.dart';
 import 'user_auth/wrapper.dart';
 import 'views/profile.dart';
@@ -20,6 +21,9 @@ extension type const Place(String path) {
 
   /// The chores of the housemate with this id.
   Place.flatmate(String id) : this('/flatmates/$id');
+
+  /// Where the link of an invite leads.
+  bool get _isInvite => path.startsWith('/join/');
 
   bool get isTab => this == tasks || this == overview;
   bool get _isSubpageOfSettings => this == profile || this == roles;
@@ -76,6 +80,9 @@ class AppRouter extends RouterDelegate<HistoryEntry>
   HistoryEntry _shown = (place: Place.tasks, from: null);
   bool _addsEntry = false;
 
+  /// Whether the browser is on its way back because this has sent it.
+  bool _isGoingBack = false;
+
   Place get place => _place;
 
   @override
@@ -118,9 +125,16 @@ class AppRouter extends RouterDelegate<HistoryEntry>
   /// The user has pressed back or forward, or entered an address.
   @override
   Future<void> setNewRoutePath(HistoryEntry configuration) {
+    // What has opened in the meantime is not what the user wants to leave.
+    final wasSent = _isGoingBack && configuration.place == _place;
+    _isGoingBack = false;
     _shown = configuration;
     final from = configuration.from;
-    if (_closePopup()) {
+    // Not a page of its own: whoever has no account yet signs up first.
+    if (configuration.place._isInvite) {
+      openedInvite = inviteCodeIn(configuration.place.path);
+    }
+    if (!wasSent && _closePopup()) {
       // That was enough. The browser has left already, so it has to return.
       _addsEntry = true;
     } else {
@@ -156,6 +170,7 @@ class AppRouter extends RouterDelegate<HistoryEntry>
         _place != _shown.place &&
         _place == _shown.from) {
       _shown = (place: _place, from: null); // it says more once it is there
+      _isGoingBack = true;
       _goBack();
     } else {
       _shown = (place: _place, from: _shown.from);

@@ -1,104 +1,128 @@
 import SwiftUI
 import TobanKit
 
-/// For somebody who does not live anywhere yet: join a shared apartment, or
-/// create one.
+/// For somebody who does not live anywhere yet: join a shared apartment with a
+/// code, or create one.
 struct ApartmentsPage: View {
     @Environment(Session.self) private var session
-    @State private var apartments: Apartments
-    @State private var chosen: Apartment?
+    @State private var code = ""
+    /// Where the code leads, for as long as the user has not decided.
+    @State private var found: Found?
+    /// A code to go on with once no sheet is open any more.
+    @State private var next: String?
+    @State private var isScanning = false
     @State private var isCreating = false
     @State private var isLeaving = false
-    @State private var isJoining = false
+    @State private var isBusy = false
     @State private var problem: Problem?
 
-    init(session: Session) {
-        _apartments = State(initialValue: Apartments(session: session))
-    }
+    private struct Found { let name: String, code: String }
 
     var body: some View {
         NavigationStack {
-            List(apartments.all ?? []) { apartment in
-                Button { chosen = apartment } label: { row(apartment) }
-                    .disabled(apartment.isFull)
-                    // Not in the colour of the app: all of them are buttons.
-                    .tint(.primary)
-                    .listRowBackground(Color.row)
+            Form {
+                Section {
+                    TextField("Invite Code", text: $code)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .monospaced()
+                        .submitLabel(.join)
+                        .onSubmit(lookUp)
+                    if ScanPage.isSupported {
+                        Button("Scan QR Code", systemImage: "qrcode.viewfinder") { isScanning = true }
+                    }
+                } footer: {
+                    if let problem {
+                        ProblemText(problem)
+                    } else {
+                        Text(
+                            "You need a code from somebody who lives there. They find it in their settings, under “Invite Flatmates”."
+                        )
+                    }
+                }
+                .listRowBackground(Color.row)
+                Section {
+                    Button("Create new shared apartment", systemImage: "plus") { isCreating = true }
+                }
+                .listRowBackground(Color.row)
             }
             .tobanList()
-            .overlay { placeholder }
-            .disabled(isJoining)
-            .refreshable { await apartments.reload() }
-            .navigationTitle("Select shared apartment")
+            .disabled(isBusy)
+            .onChange(of: code) { problem = nil }
+            .navigationTitle("Shared Apartment")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Logout") { isLeaving = true }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Create new shared apartment", systemImage: "plus") { isCreating = true }
+                ToolbarItem(placement: .confirmationAction) {
+                    if isBusy {
+                        ProgressView()
+                    } else {
+                        Button("Join", action: lookUp).disabled(Invite.code(in: code) == nil)
+                    }
                 }
             }
         }
-        .task { await apartments.follow() }
-        .sheet(isPresented: $isCreating) { NewApartmentPage(apartments: apartments) }
+        .sheet(isPresented: $isCreating, onDismiss: goOn) { NewApartmentPage().environment(session) }
+        .sheet(isPresented: $isScanning, onDismiss: goOn) { ScanPage { next = $0 } }
+        .onChange(of: session.openedInvite, initial: true) {
+            guard let invite = session.openedInvite else { return }
+            session.openedInvite = nil
+            next = invite
+            if isCreating || isScanning {
+                isCreating = false
+                isScanning = false
+            } else {
+                goOn()
+            }
+        }
         .alert("Logout from toban?", isPresented: $isLeaving) {
             Button("Logout", role: .destructive) { session.signOut() }
             Button("Cancel", role: .cancel) {}
         }
         .alert(
-            "Join \"\(chosen?.name ?? "")\"?",
-            isPresented: Binding { chosen != nil } set: { if !$0 { chosen = nil } }, presenting: chosen
-        ) { apartment in
-            Button("Join") { join(apartment) }
+            "Join \"\(found?.name ?? "")\"?",
+            isPresented: Binding { found != nil } set: { if !$0 { found = nil } }, presenting: found
+        ) { found in
+            Button("Join") { join(found) }
             Button("Cancel", role: .cancel) {}
         }
-        .alert($problem)
     }
 
-    private func row(_ apartment: Apartment) -> some View {
-        HStack {
-            Text(apartment.name)
-            Spacer()
-            HStack(spacing: 6) {
-                Image(systemName: "person.2").accessibilityHidden(true)
-                Text(verbatim: "\(apartment.count)/\(apartment.maxMembers)").monospacedDigit()
-            }
-            .foregroundStyle(.secondary)
-        }
-        .contentShape(.rect)
+    private func goOn() {
+        guard let next else { return }
+        self.next = nil
+        code = Invite.readable(next)
+        // The new code takes away the old problem first.
+        Task { lookUp() }
     }
 
-    @ViewBuilder private var placeholder: some View {
-        if let all = apartments.all {
-            if all.isEmpty {
-                ContentUnavailableView {
-                    Label("No shared apartments yet", systemImage: "house")
-                } actions: {
-                    Button("Create new shared apartment") { isCreating = true }
-                        .buttonStyle(.borderedProminent)
-                }
-            }
-        } else if let error = apartments.problem {
-            FailedView(error: error) { await apartments.reload() }
-        } else {
-            ProgressView()
-        }
+    /// Says where the code leads before anything happens.
+    private func lookUp() {
+        guard let code = Invite.code(in: code) else { return }
+        run { found = Found(name: try await session.apartment(for: code), code: code) }
     }
 
-    private func join(_ apartment: Apartment) {
-        isJoining = true
+    /// On success the app shows the apartment instead of this page.
+    private func join(_ found: Found) {
+        run { try await session.join(with: found.code) }
+    }
+
+    private func run(_ action: @escaping () async throws -> Void) {
+        guard !isBusy else { return }
+        isBusy = true
+        problem = nil
         Task {
-            // On success the app shows the apartment instead of this page.
-            do { try await apartments.join(apartment) } catch { problem = Problem(error) }
-            isJoining = false
+            do { try await action() } catch { problem = Problem(error) }
+            isBusy = false
         }
     }
 }
 
 private struct NewApartmentPage: View {
     @Environment(\.dismiss) private var dismiss
-    let apartments: Apartments
+    @Environment(Session.self) private var session
     @State private var name = ""
     @State private var usesTemplate = true
     @State private var isSaving = false
@@ -137,7 +161,7 @@ private struct NewApartmentPage: View {
         isSaving = true
         Task {
             do {
-                try await apartments.create(name: name.trimmed, roles: usesTemplate ? Template.roles : [])
+                try await session.createApartment(name: name.trimmed, roles: usesTemplate ? Template.roles : [])
                 dismiss()
             } catch {
                 problem = Problem(error)

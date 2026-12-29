@@ -109,14 +109,12 @@ final class TestServer {
 extension Session {
     /// Moves into a new apartment.
     func create(_ roles: [Role] = [], name: String = unique("Flat")) async throws -> Household {
-        try await Apartments(session: self).create(name: name, roles: roles)
+        try await createApartment(name: name, roles: roles)
         return try await home()
     }
 
     func join(_ other: Session) async throws -> Household {
-        let all = Apartments(session: self)
-        await all.reload()
-        try await all.join(try #require(all.all?.first { $0.id == other.account?.wgID }))
+        try await join(with: other.invite().code)
         return try await home()
     }
 

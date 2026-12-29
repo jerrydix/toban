@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 // Everything that changes a WG. Each function gets the transaction, the user
-// who is asking, the request body and the request, and returns [status, answer].
+// who is asking and the request body, and returns [status, answer].
 //
 // PocketBase runs one writing transaction at a time. What a function reads can
 // therefore not change until it is done, which is what makes "take the lowest
@@ -11,12 +11,18 @@
 
 const DEFAULT_MAX_MEMBERS = 4;
 
+// Without vowels, so that no code is a word, and without what looks alike. There
+// are 28^8 codes: far too many to find one by trying.
+const CODE_ALPHABET = "23456789BCDFGHJKMNPQRSTVWXYZ";
+const CODE_LENGTH = 8;
+const INVITE_DAYS = 7;
+
 function reply(e, action) {
   let answer;
   e.app.runInTransaction((tx) => {
     // Loaded again in here: e.auth is from before the transaction.
     const user = tx.findRecordById("users", e.auth.id);
-    answer = action(tx, user, e.requestInfo().body, e);
+    answer = action(tx, user, e.requestInfo().body);
   });
   return e.json(answer[0], answer[1]);
 }
@@ -96,8 +102,6 @@ function create(tx, user, body) {
     return [409, { result: "already_in_wg" }];
   }
   const name = String(body.name ?? "").trim();
-  if (find(tx, "wgs", { name }).length) return [409, { result: "taken" }];
-
   const { roles, ticks } = readRoles(body.roles ?? [], {});
   const wg = new Record(tx.findCollectionByNameOrId("wgs"));
   wg.load({ name, count: 1, maxMembers: DEFAULT_MAX_MEMBERS });
@@ -118,16 +122,66 @@ function create(tx, user, body) {
   return [200, { result: "created", id: wg.id }];
 }
 
-/** POST /api/toban/wgs/{id}/join */
-function join(tx, user, _body, e) {
-  const wgId = e.request.pathValue("id");
-  const wg = find(tx, "wgs", { id: wgId })[0];
+const isFull = (wg) => wg.getInt("count") >= wg.getInt("maxMembers");
+
+/**
+ * POST /api/toban/invite { renew }
+ *
+ * The code that lets others move in with the user. It stays the same and is
+ * valid for another week each time somebody asks, until it runs out or `renew`
+ * replaces it.
+ */
+function invite(tx, user, body) {
+  const wgId = user.getString("wg");
+  if (!wgId) return NO_WG;
+  if (isFull(tx.findRecordById("wgs", wgId))) return [409, { result: "full" }];
+
+  let [current] = find(tx, "invites", { wg: wgId });
+  if (!current) {
+    current = new Record(tx.findCollectionByNameOrId("invites"));
+    current.set("wg", wgId);
+  }
+  if (!isValid(current) || body.renew === true) {
+    current.set("code", $security.randomStringWithAlphabet(CODE_LENGTH, CODE_ALPHABET));
+  }
+  current.set("expires", new Date(Date.now() + INVITE_DAYS * 864e5).toISOString());
+  tx.save(current);
+  return [200, {
+    code: current.getString("code"),
+    expires: current.getString("expires"),
+  }];
+}
+
+const isValid = (invite) =>
+  invite.getDateTime("expires").unix() * 1000 > Date.now();
+
+/** The WG that a code is for, however it was typed. Null if there is none. */
+function invitedTo(tx, body) {
+  const code = String(body.code ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const [invite] = find(tx, "invites", { code });
+  return invite && isValid(invite)
+    ? tx.findRecordById("wgs", invite.getString("wg"))
+    : null;
+}
+
+/** POST /api/toban/invited { code }: where it leads, to ask before joining. */
+function lookUp(tx, _user, body) {
+  const wg = invitedTo(tx, body);
   if (!wg) return [404, { result: "missing" }];
+  if (isFull(wg)) return [409, { result: "full" }];
+  return [200, { name: wg.getString("name") }];
+}
+
+/** POST /api/toban/join { code } */
+function join(tx, user, body) {
+  const wg = invitedTo(tx, body);
+  if (!wg) return [404, { result: "missing" }];
+  const wgId = wg.id;
 
   const mine = find(tx, "members", { user: user.id })[0];
   if (mine) {
     return mine.getString("wg") === wgId
-      ? [200, { result: "joined" }]
+      ? [200, { result: "joined", id: wgId }]
       : [409, { result: "already_in_wg" }];
   }
 
@@ -139,7 +193,7 @@ function join(tx, user, _body, e) {
   addMember(tx, user, wgId, slot);
   wg.set("count", slots.length + 1);
   tx.save(wg);
-  return [200, { result: "joined" }];
+  return [200, { result: "joined", id: wgId }];
 }
 
 /** Takes the user out of their WG, which goes too when nobody is left. */
@@ -155,6 +209,8 @@ function removeMember(tx, userId) {
   } else {
     wg.set("count", left);
     tx.save(wg);
+    // They know the code, and could come back with it uninvited.
+    for (const invite of find(tx, "invites", { wg: wg.id })) tx.delete(invite);
   }
 }
 
@@ -250,5 +306,5 @@ function startWeek(tx, user, body) {
 }
 
 module.exports = {
-  reply, create, join, leave, saveTicks, saveRoles, startWeek, removeMember,
+  reply, create, invite, lookUp, join, leave, saveTicks, saveRoles, startWeek, removeMember,
 };

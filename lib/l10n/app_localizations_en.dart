@@ -97,9 +97,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wg_settings => 'Shared apartment options';
 
   @override
-  String get select_wg => 'Select shared apartment';
-
-  @override
   String get forgot_pw => 'Forgot password?';
 
   @override
@@ -122,14 +119,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wg_use_template => 'Use chores template';
 
   @override
-  String get wg_exists =>
-      'This name is already taken. Please choose another one.';
-
-  @override
   String get wg_full => 'This WG is full, you cannot join.';
-
-  @override
-  String get wg_gone => 'This WG no longer exists.';
 
   @override
   String get something_wrong => 'Something went wrong. Please try again.';
@@ -589,4 +579,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get terms => 'Terms of use';
+
+  @override
+  String get join_wg => 'Join a shared apartment';
+
+  @override
+  String get invite_code => 'Invite code';
+
+  @override
+  String get join => 'Join';
+
+  @override
+  String get join_hint =>
+      'You need a code from somebody who lives there. They find it in their settings, under “Invite flatmates”.';
+
+  @override
+  String join_t(String name) {
+    return 'Join \"$name\"?';
+  }
+
+  @override
+  String get scan_qr => 'Scan QR code';
+
+  @override
+  String get invite => 'Invite flatmates';
+
+  @override
+  String get invite_text =>
+      'Let your flatmates scan this with the camera of their phone, or send them the link.';
+
+  @override
+  String invite_until(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String get invite_link => 'Copy link';
+
+  @override
+  String get invite_new => 'New code';
+
+  @override
+  String get invite_new_t => 'Make a new code?';
+
+  @override
+  String get invite_new_text => 'The old code and its link then stop working.';
+
+  @override
+  String get invite_invalid =>
+      'This code is not valid. Please ask for a new one.';
+
+  @override
+  String get invite_full =>
+      'Your shared apartment is full, nobody else can join.';
+
+  @override
+  String get invited =>
+      'You have an invite to a shared apartment. Log in or sign up to join it.';
+
+  @override
+  String invited_app(String code) {
+    return 'In the app, enter this code: $code';
+  }
+
+  @override
+  String get invited_iphone => 'Open in the iPhone app';
+
+  @override
+  String get invite_elsewhere =>
+      'You already live in a shared apartment. Leave it first to join another one.';
 }

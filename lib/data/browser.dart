@@ -1,4 +1,4 @@
-/// The way out to a sign-in provider or a passkey, and back.
+/// The way out to a sign-in provider, a passkey or an invite, and back.
 library;
 
 export 'browser_phone.dart' if (dart.library.js_interop) 'browser_web.dart';

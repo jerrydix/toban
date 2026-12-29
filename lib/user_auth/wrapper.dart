@@ -1,15 +1,18 @@
 import 'dart:async';
 
 import 'package:chores/app_router.dart';
+import 'package:chores/data/browser.dart';
 import 'package:chores/data/session.dart';
 import 'package:chores/data/wg_repository.dart';
+import 'package:chores/l10n/app_localizations.dart';
 import 'package:chores/member_manager.dart';
 import 'package:chores/user_auth/pages/login.dart';
 import 'package:chores/views/wg_selection.dart';
+import 'package:chores/widgets/adaptive.dart';
 import 'package:chores/widgets/navigation_bar.dart';
 import 'package:flutter/material.dart';
 
-/// Shows the page that fits the session: login, WG list or the WG itself.
+/// Shows the page that fits the session: login, joining a WG or the WG itself.
 ///
 /// The only place that decides this. Signing in, joining or leaving just change
 /// the session, here or on another device, and this follows.
@@ -77,6 +80,16 @@ class _WrapperState extends State<Wrapper> {
     }
     _account = next;
     MemberManager.instance.useWg(next?.wgId);
+    if (next?.wgId != null && openedInvite != null) _refuseInvite();
+  }
+
+  /// They have opened the link of an invite, but cannot live in two places.
+  void _refuseInvite() {
+    openedInvite = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      messageTo(context)(AppLocalizations.of(context)!.invite_elsewhere);
+    });
   }
 
   @override

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!-- Where the Android app sends people to scan the QR code of an invite, see
+     scanInvite in lib/data/browser_phone.dart. The pictures stay on the device,
+     and only the code goes back to the app. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>toban – Scan</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    /* The colours are those of the app, see lib/utils/brand_colors.dart. */
+    :root { --text: #231a14; --soft: #57483d; --back: #fffaf3; --row: #fcf1e4; --main: #c2343a; --on-main: #fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --text: #f1e5db; --soft: #d5c4b7; --back: #181210; --row: #261d1a; --main: #f26b6e; --on-main: #2b0205; }
+    }
+    [hidden] { display: none !important; }
+    body { box-sizing: border-box; margin: 0 auto; min-height: 100vh; max-width: 25rem; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1.5rem; font: 1rem/1.5 system-ui, sans-serif; text-align: center; color: var(--text); background: var(--back); }
+    video { width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 1.5rem; border-radius: 1.6rem; background: var(--row); }
+    h1 { margin: 0 0 .5rem; font-size: 1.4rem; line-height: 1.3; }
+    p { margin: 0 0 1.5rem; color: var(--soft); }
+    button, a { display: block; box-sizing: border-box; width: 100%; margin-bottom: .5rem; padding: .7rem 1.25rem; border: 0; border-radius: 2rem; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; color: var(--main); background: none; }
+    .main { color: var(--on-main); background: var(--main); }
+    :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <video id="camera" autoplay muted playsinline hidden></video>
+  <h1 id="title">Scan the QR code</h1>
+  <p id="text">Allow the camera to scan the code of your invite.</p>
+  <button id="again" class="main" hidden>Try again</button>
+  <a id="back" hidden>Cancel</a>
+  <noscript><p>Please switch on JavaScript to scan a code.</p></noscript>
+  <script type="module">
+    const $ = (id) => document.getElementById(id);
+    let state;
+    try {
+      const question = location.hash.slice(1).replace(/-/g, '+').replace(/_/g, '/');
+      ({ state } = JSON.parse(atob(question)));
+    } catch { /* opened by hand */ }
+
+    // The same place that pb_hooks/chores.pb.js sends people to after Google.
+    const app = (answer) =>
+      `com.jeremydix.chores://signed-in?${new URLSearchParams({ state, ...answer })}`;
+
+    function say(title, text, canTryAgain = false) {
+      $('title').textContent = title;
+      $('text').textContent = text;
+      $('again').hidden = !canTryAgain;
+    }
+
+    async function canRead() {
+      try {
+        return (await BarcodeDetector.getSupportedFormats()).includes('qr_code');
+      } catch {
+        return false;
+      }
+    }
+
+    async function scan() {
+      if (!await canRead()) {
+        return say('This browser cannot scan', 'Type the code of your invite in the app instead.');
+      }
+      say('Scan the QR code', 'Allow the camera to scan the code of your invite.');
+      let camera;
+      try {
+        camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      } catch (error) {
+        console.warn(error);
+        return say('No camera',
+          'Allow the camera for this page, or type the code of your invite in the app.', true);
+      }
+      const video = $('camera');
+      video.srcObject = camera;
+      video.hidden = false;
+      say('Scan the QR code', 'Point the camera at the code of your invite.');
+
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      let link;
+      while (!link) {
+        await new Promise((resolve) => { setTimeout(resolve, 150); });
+        // Fails while there is no picture yet, or while the page is hidden.
+        const found = await detector.detect(video).catch(() => []);
+        link = found.map((code) => code.rawValue).find((text) => text.includes('/join/'));
+        if (!link && found.length) {
+          say('Scan the QR code', 'This is not an invite to a shared apartment.');
+        }
+      }
+      for (const track of camera.getTracks()) track.stop();
+      video.hidden = true;
+      const address = app({ invite: link });
+      say('Done', 'You can go back to the app.');
+      $('back').className = 'main';
+      $('back').textContent = 'Back to toban';
+      $('back').href = address;
+      location.href = address;
+    }
+
+    if (state) {
+      $('back').href = app({ error: 'cancelled' });
+      $('back').hidden = false;
+      $('again').onclick = scan;
+      scan();
+    } else {
+      $('text').textContent = 'The toban app opens this page when you scan an invite.';
+    }
+  </script>
+</body>
+</html>

@@ -96,9 +96,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wg_settings => '合租公寓设置';
 
   @override
-  String get select_wg => '选择合租公寓';
-
-  @override
   String get forgot_pw => '忘记密码？';
 
   @override
@@ -120,13 +117,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wg_use_template => '使用家务模板';
 
   @override
-  String get wg_exists => '该名称已被使用，请选择其他名称。';
-
-  @override
   String get wg_full => '该合租组已满，无法加入。';
-
-  @override
-  String get wg_gone => '该合租组已不存在。';
 
   @override
   String get something_wrong => '出了点问题，请重试。';
@@ -569,4 +560,67 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get terms => '使用条款';
+
+  @override
+  String get join_wg => '加入合租公寓';
+
+  @override
+  String get invite_code => '邀请码';
+
+  @override
+  String get join => '加入';
+
+  @override
+  String get join_hint => '你需要向住在那里的人索取邀请码。他们可以在设置中的“邀请室友”里找到。';
+
+  @override
+  String join_t(String name) {
+    return '加入“$name”？';
+  }
+
+  @override
+  String get scan_qr => '扫描二维码';
+
+  @override
+  String get invite => '邀请室友';
+
+  @override
+  String get invite_text => '让室友用手机相机扫描此码，或将链接发送给他们。';
+
+  @override
+  String invite_until(String date) {
+    return '有效期至$date';
+  }
+
+  @override
+  String get invite_link => '复制链接';
+
+  @override
+  String get invite_new => '新邀请码';
+
+  @override
+  String get invite_new_t => '生成新的邀请码？';
+
+  @override
+  String get invite_new_text => '旧的邀请码和链接将失效。';
+
+  @override
+  String get invite_invalid => '此邀请码无效，请索取新的邀请码。';
+
+  @override
+  String get invite_full => '你的合租公寓已满，其他人无法加入。';
+
+  @override
+  String get invited => '你收到了合租公寓的邀请。请登录或注册后加入。';
+
+  @override
+  String invited_app(String code) {
+    return '在应用中输入此邀请码：$code';
+  }
+
+  @override
+  String get invited_iphone => '在 iPhone 应用中打开';
+
+  @override
+  String get invite_elsewhere => '你已住在一个合租公寓中。请先退出，再加入其他公寓。';
 }

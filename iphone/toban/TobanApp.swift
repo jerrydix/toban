@@ -41,12 +41,14 @@ private struct StartPage: View {
                 if let wgID = account.wgID {
                     HomePages(session: session, wgID: wgID).id(account.id + wgID)
                 } else {
-                    ApartmentsPage(session: session).id(account.id)
+                    ApartmentsPage().id(account.id)
                 }
             } else {
                 SignInPage()
             }
         }
+        // The website offers this to somebody who has opened the link of an invite.
+        .onOpenURL { session.openedInvite = Invite.code(in: $0.absoluteString) }
         .animation(.default, value: session.account?.id)
         .animation(.default, value: session.account?.wgID)
         .task(id: session.account?.id) {
@@ -70,6 +72,7 @@ private struct HomePages: View {
     @Environment(Session.self) private var session
     @State private var home: Household
     @State private var showsSettings = false
+    @State private var problem: Problem?
 
     init(session: Session, wgID: String) {
         _home = State(initialValue: Household(session: session, wgID: wgID))
@@ -84,7 +87,11 @@ private struct HomePages: View {
                 page { OverviewPage() }
             }
         }
-        .sheet(isPresented: $showsSettings) {
+        .onChange(of: session.openedInvite, initial: true) {
+            if showsSettings, session.openedInvite != nil { showsSettings = false } else { refuseInvite() }
+        }
+        .alert($problem)
+        .sheet(isPresented: $showsSettings, onDismiss: refuseInvite) {
             // Handed over directly: iOS 27 asks a sheet for its alerts before
             // it passes on the environment, and the app would crash.
             SettingsPage().environment(session).environment(home)
@@ -92,6 +99,14 @@ private struct HomePages: View {
         .environment(home)
         .task { await home.follow() }
         .task(id: home.isActive) { await Reminders.schedule(isActive: home.isActive) }
+    }
+
+    /// Nobody can live in two places.
+    private func refuseInvite() {
+        guard session.openedInvite != nil else { return }
+        session.openedInvite = nil
+        problem = Problem(
+            title: "You already live in a shared apartment.", message: "Leave it first to join another one.")
     }
 
     @ViewBuilder private var settings: some View {

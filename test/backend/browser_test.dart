@@ -2,8 +2,10 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:chores/app_router.dart';
+import 'package:chores/data/browser.dart';
 import 'package:chores/data/session.dart';
 import 'package:chores/data/wg_repository.dart';
 import 'package:chores/l10n/app_localizations_en.dart';
@@ -21,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'provider.dart';
 import 'server.dart';
 
 // The address of the web app, and the back and forward buttons. See
@@ -100,7 +103,7 @@ void main() {
   /// Signs in somebody who shares a flat with Ben. Returns Ben.
   Future<Other> moveIn() async {
     final ben = await server.other('Ben');
-    final wg = await ben.create(unique('Flat'), const [
+    await ben.create(unique('Flat'), const [
       {
         'name': 'Kitchen',
         'tasks': [
@@ -109,7 +112,7 @@ void main() {
       },
     ]);
     await server.signUp('Ann');
-    await WgRepository.join(wg);
+    await WgRepository.join(await ben.invite());
     return ben;
   }
 
@@ -340,5 +343,110 @@ void main() {
     browser.forward();
     await settle(tester);
     expect(find.byType(Settings), findsNothing);
+  });
+
+  group('the link of an invite', () {
+    late Other ben;
+    late String name;
+    late String link;
+    setUp(() async {
+      openedInvite = null;
+      ben = await server.other('Ben');
+      name = unique('Flat');
+      await ben.create(name, const []);
+      link = '/join/${await ben.invite()}';
+    });
+
+    Future<void> accept(WidgetTester tester) async {
+      await waitFor(tester, find.text(loc.join_t(name)));
+      await tester.tap(find.widgetWithText(TextButton, loc.join));
+      await waitFor(tester, find.byType(DashboardView));
+      expect(find.text('Ben'), findsOneWidget);
+    }
+
+    testWidgets('asks before it lets somebody move in', (tester) async {
+      await server.signUp('Ann');
+      final browser = await open(tester, link);
+      await accept(tester);
+      expect(browser.history, '[/]');
+    });
+
+    testWidgets('still works after signing up', (tester) async {
+      final browser = await open(tester, link);
+      await waitFor(tester, find.text(loc.invited));
+      expect(browser.history, '[/]');
+      await tester.ensureVisible(find.text(loc.signup_b));
+      await tester.tap(find.text(loc.signup_b));
+      await waitFor(tester, find.byType(SignUpPage));
+      expect(
+          find.descendant(
+              of: find.byType(SignUpPage), matching: find.text(loc.invited)),
+          findsOneWidget);
+      await server.signUp('Ann');
+      await waitFor(tester, find.text(loc.join_t(name)));
+      // The browser goes back to the start, which must not close the question.
+      await settle(tester);
+      expect(browser.history, '[/] /signup');
+      await accept(tester);
+    });
+
+    testWidgets('is used once, also if the answer is no', (tester) async {
+      await server.signUp('Ann');
+      await open(tester, link);
+      await waitFor(tester, find.text(loc.join_t(name)));
+      await tester.tap(find.text(loc.cancel));
+      await waitFor(tester, find.byType(AlertDialog), gone: true);
+      expect(Session.current!.wgId, isNull);
+      expect(openedInvite, isNull);
+      // For somebody who changes their mind after all.
+      await tester.tap(find.widgetWithText(MainButton, loc.join));
+      await accept(tester);
+    });
+
+    testWidgets('changes nothing for somebody who lives elsewhere',
+        (tester) async {
+      await server.signUp('Ann');
+      final wg = await WgRepository.create(
+          name: unique('Flat'), week: thisWeek, roles: const []);
+      final browser = await open(tester, link);
+      await waitFor(tester, find.text(loc.invite_elsewhere));
+      expect(browser.history, '[/]');
+      expect(Session.current!.wgId, wg);
+      expect(openedInvite, isNull);
+    });
+
+    testWidgets('can be scanned with the browser of the phone',
+        (tester) async {
+      await server.signUp('Ann');
+      var answer = <String, String>{'error': 'cancelled'};
+      String? forgedState;
+      useBrowser(tester, (url) async {
+        expect('${url.origin}${url.path}', '${server.url}/scan.html');
+        final question = jsonDecode(utf8.decode(
+            base64Url.decode(base64Url.normalize(url.fragment)))) as Map;
+        return Uri.parse('com.jeremydix.chores://signed-in').replace(
+            queryParameters: {
+              'state': forgedState ?? '${question['state']}',
+              ...answer
+            });
+      });
+      await open(tester);
+      await waitFor(tester, find.byType(WGSelection));
+      final scan = find.text(loc.scan_qr);
+      await tester.tap(scan);
+      await settle(tester);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+
+      answer = {'invite': '${server.url}$link'};
+      forgedState = 'app-1-2-3-4';
+      await tester.tap(scan);
+      await waitFor(tester, find.text(loc.something_wrong));
+      expect(find.byType(AlertDialog), findsNothing);
+
+      forgedState = null;
+      await tester.tap(scan);
+      await accept(tester);
+    });
   });
 }

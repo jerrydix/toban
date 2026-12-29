@@ -8,6 +8,7 @@ import 'package:chores/l10n/app_localizations_en.dart';
 import 'package:chores/member_manager.dart';
 import 'package:chores/user_auth/pages/login.dart';
 import 'package:chores/user_auth/pages/signup.dart';
+import 'package:chores/views/invite_dialog.dart';
 import 'package:chores/views/role_task_settings.dart';
 import 'package:chores/views/settings.dart' show Settings;
 import 'package:chores/views/wg_selection.dart';
@@ -80,7 +81,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator, skipOffstage: false),
         findsOneWidget);
 
-    await waitFor(tester, find.byType(FloatingActionButton));
+    await waitFor(tester, find.text(loc.new_wg));
     expectOnRoot(tester);
     // The name housemates will see, not the start of the email address.
     expect(Session.current!.name, 'Chosen Name');
@@ -111,7 +112,7 @@ void main() {
     await server.signUp('Bob');
     // Somebody else's computer should not keep the housemates' names.
     final bobs = (await WgRepository.create(
-        name: unique('Flat'), week: thisWeek, roles: roles))!;
+        name: unique('Flat'), week: thisWeek, roles: roles));
     final bob = Session.current!.id;
     await WgRepository.fetch(bobs);
     expect(await WgRepository.remembered(bob, bobs), isNotNull);
@@ -138,11 +139,14 @@ void main() {
   testWidgets('create a WG, then leave it', (tester) async {
     await server.signUp('Ann');
     await pumpApp(tester);
-    await waitFor(tester, find.byType(FloatingActionButton));
+    await waitFor(tester, find.text(loc.new_wg));
 
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.text(loc.new_wg));
     await waitFor(tester, find.byType(AlertDialog));
-    await tester.enterText(find.byType(TextField), unique('Flat'));
+    await tester.enterText(
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.byType(TextField)),
+        unique('Flat'));
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pump();
     await tester.tap(find.text(loc.confirm));
@@ -163,35 +167,103 @@ void main() {
     expectOnRoot(tester);
   });
 
-  testWidgets('a taken name is reported and the dialog stays', (tester) async {
-    final name = unique('Flat');
-    await (await server.other('Other')).create(name, const []);
+  testWidgets('a code that does not work says why', (tester) async {
+    final other = await server.other('Other');
+    await other.create(unique('Flat'), const []);
+    final code = await other.invite();
+    for (final name in ['A', 'B', 'C']) {
+      await (await server.other(name)).joinWith(code);
+    }
     await server.signUp('Ann');
     await pumpApp(tester);
-    await waitFor(tester, find.byType(FloatingActionButton));
-    await tester.tap(find.byType(FloatingActionButton));
-    await waitFor(tester, find.byType(AlertDialog));
-    await tester.enterText(find.byType(TextField), name);
-    await tester.tap(find.text(loc.confirm));
-    await waitFor(tester, find.text(loc.wg_exists));
-    expect(find.byType(AlertDialog), findsOneWidget);
+    await waitFor(tester, find.byType(WGSelection));
+
+    Future<void> tryCode(String text, String answer) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.widgetWithText(MainButton, loc.join));
+      await waitFor(tester, find.widgetWithText(SnackBar, answer));
+      expect(find.byType(AlertDialog), findsNothing);
+    }
+
+    await tryCode('not a code', loc.invite_invalid);
+    await tryCode(code, loc.wg_full);
+    await server.outage(() => tryCode(code, loc.no_connection));
+    expect(Session.current!.wgId, isNull);
   });
 
-  testWidgets('join from the list, tick chores, see the overview',
+  testWidgets('invite a housemate, who then replaces the button',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await server.signUp('Ann');
+    await WgRepository.create(
+        name: unique('Flat'), week: thisWeek, roles: roles);
+    await pumpApp(tester);
+    await waitFor(tester, find.text(loc.invite));
+    await tester.tap(find.text(loc.invite));
+    await waitFor(tester, find.byType(InviteDialog));
+    final first = (await WgRepository.invite()).code;
+    expect(find.text(readableCode(first)), findsOneWidget);
+
+    await tester.tap(find.text(loc.invite_new));
+    await waitFor(tester, find.text(loc.invite_new_t));
+    await tester.tap(find.widgetWithText(TextButton, loc.invite_new).last);
+    await waitFor(tester, find.text(readableCode(first)), gone: true);
+    final second = (await WgRepository.invite()).code;
+    expect(find.text(readableCode(second)), findsOneWidget);
+    await tester.tap(find.text(loc.done));
+    await waitFor(tester, find.byType(InviteDialog), gone: true);
+
+    final bob = await server.other('Bob');
+    await bob.joinWith(second);
+    await waitFor(tester, find.text('Bob'));
+    expect(find.text(loc.invite), findsNothing);
+    // Away, but still living there.
+    final record = await server.admin
+        .collection('members')
+        .getFirstListItem('user = "${bob.id}"');
+    await server.admin
+        .collection('members')
+        .update(record.id, body: {'active': false});
+    await waitFor(tester, find.text('Bob'), gone: true);
+    expect(find.text(loc.invite), findsNothing);
+
+    // Still in the settings, for the next one.
+    await tester.tap(find.byTooltip(loc.settings));
+    await waitFor(tester, find.byType(Settings));
+    await tester.scrollUntilVisible(find.text(loc.invite), 200,
+        scrollable: find.descendant(
+            of: find.byType(Settings), matching: find.byType(Scrollable)).first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text(loc.invite));
+    await waitFor(tester, find.byType(InviteDialog));
+    expect(find.text(readableCode(second)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('join with a code, tick chores, see the overview',
       (tester) async {
     final name = unique('Flat');
     final other = await server.other('Other');
     final wg = await other.create(name, roles);
+    final code = await other.invite();
     await server.signUp('Ann');
     await pumpApp(tester);
-    final tile =
-        find.ancestor(of: find.text(name), matching: find.byType(ListTile));
     await waitFor(tester, find.byType(WGSelection));
-    await waitFor(tester, find.byType(ListTile));
-    await tester.scrollUntilVisible(tile, 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.tap(
-        find.descendant(of: tile, matching: find.byType(ElevatedButton)));
+    // The WG is nowhere to be seen for somebody without a code.
+    expect(find.textContaining(name), findsNothing);
+    await tester.enterText(
+        find.byType(TextField), readableCode(code).toLowerCase());
+    final join = find.widgetWithText(MainButton, loc.join);
+    await tester.tap(join);
+    await waitFor(tester, find.text(loc.join_t(name)));
+    await tester.tap(find.text(loc.cancel));
+    await waitFor(tester, find.byType(AlertDialog), gone: true);
+    expect(Session.current!.wgId, isNull);
+
+    await tester.tap(join);
+    await waitFor(tester, find.text(loc.join_t(name)));
+    await tester.tap(find.widgetWithText(TextButton, loc.join));
     await waitFor(tester, find.byType(DashboardView));
     expectOnRoot(tester);
 
@@ -229,9 +301,9 @@ void main() {
   testWidgets('the page of a housemate follows along until they move out',
       (tester) async {
     final other = await server.other('Other');
-    final wg = await other.create(unique('Flat'), roles);
+    await other.create(unique('Flat'), roles);
     await server.signUp('Ann');
-    await WgRepository.join(wg);
+    await WgRepository.join(await other.invite());
     await pumpApp(tester);
     await waitFor(tester, find.text('Other'));
     final theirs = MemberManager.instance.otherRoles.single.single;
@@ -263,7 +335,7 @@ void main() {
     final other = await server.other('Other');
     final wg = await other.create(unique('Flat'), roles);
     await server.signUp('Ann');
-    await WgRepository.join(wg);
+    await WgRepository.join(await other.invite());
     await pumpApp(tester);
     await waitFor(tester, find.byType(DashboardView));
     await tester.tap(find.byTooltip(loc.settings));
@@ -303,20 +375,7 @@ void main() {
     expect(MemberManager.instance.tasks['R1'], {'same': true});
   });
 
-  testWidgets('without a connection the pages say so and recover',
-      (tester) async {
-    await server.signUp('Ann');
-    await server.outage(() async {
-      await pumpApp(tester);
-      await waitFor(tester, find.text(loc.no_connection));
-      expect(find.byType(WGSelection), findsOneWidget);
-    });
-    // The list comes back by itself.
-    await waitFor(tester, find.byType(LoadFailed), gone: true);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a WG that was never loaded says so too, and recovers',
+  testWidgets('a WG that was never loaded says so, and recovers',
       (tester) async {
     await server.signUp('Ann');
     await WgRepository.create(
@@ -349,14 +408,14 @@ void main() {
   testWidgets('joining and leaving on another device changes the page',
       (tester) async {
     final other = await server.other('Other');
-    final wg = await other.create(unique('Flat'), roles);
+    await other.create(unique('Flat'), roles);
     final me = await server.signUp('Ann');
     final phone = Other(
         await server.admin.collection('users').impersonate(me.id, 60), me.id, '');
     await pumpApp(tester);
-    await waitFor(tester, find.byType(ListTile));
+    await waitFor(tester, find.byType(WGSelection));
     await tester.pump(const Duration(milliseconds: 300));
-    await phone.call('wgs/$wg/join');
+    await phone.joinWith(await other.invite());
     await waitFor(tester, find.byType(DashboardView));
     await phone.call('leave');
     await waitFor(tester, find.byType(WGSelection));
@@ -374,7 +433,7 @@ void main() {
     Future<void> openEditor(WidgetTester tester, {bool wait = true}) async {
       await server.signUp('Ann');
       wg = (await WgRepository.create(
-          name: unique('Flat'), week: thisWeek, roles: roles))!;
+          name: unique('Flat'), week: thisWeek, roles: roles));
       MemberManager.instance.useWg(wg);
       await tester.pumpWidget(const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -431,7 +490,7 @@ void main() {
       final following = MemberManager.instance.follow();
       addTearDown(following.cancel);
       final other = await server.other('Other');
-      await other.call('wgs/$wg/join');
+      await other.joinWith((await WgRepository.invite()).code);
       Future<void> change(List<String> names) => other.call('roles', {
             'roles': [
               for (final name in names) {'name': name, 'tasks': []}
@@ -474,7 +533,7 @@ void main() {
           week: thisWeek,
           roles: const [
             {'name': 'Garden', 'tasks': []}
-          ]))!;
+          ]));
       MemberManager.instance.useWg(wg);
       await deleteFirstRole(tester);
       await tester.pump(const Duration(milliseconds: 700));
@@ -502,7 +561,7 @@ void main() {
       (tester) async {
     await server.signUp('Ann');
     final wg = (await WgRepository.create(
-        name: unique('Flat'), week: thisWeek, roles: roles))!;
+        name: unique('Flat'), week: thisWeek, roles: roles));
     await WgRepository.setTicks({
       'R1': {'same': true}
     });

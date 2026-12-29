@@ -124,6 +124,11 @@ struct SettingsPage: View {
     @ViewBuilder private var apartment: some View {
         Section(home.name) {
             NavigationLink {
+                InvitePage()
+            } label: {
+                Label("Invite Flatmates", systemImage: "person.badge.plus")
+            }
+            NavigationLink {
                 RolesPage()
             } label: {
                 Label("Roles and tasks", systemImage: "list.bullet")
@@ -191,7 +196,7 @@ struct SettingsPage: View {
     private func leave() {
         isBusy = true
         Task {
-            // On success the list of apartments replaces everything.
+            // On success the page to join another one replaces everything.
             do { try await home.leave() } catch { problem = Problem(error) }
             isBusy = false
         }

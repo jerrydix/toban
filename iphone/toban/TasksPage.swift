@@ -12,7 +12,11 @@ struct TasksPage: View {
             ScrollView {
                 VStack(spacing: 12) {
                     OwnCard()
-                    if !home.flatmates.isEmpty { FlatmateCards(cards: cards) }
+                    if home.livesAlone {
+                        InviteCard()
+                    } else if !home.flatmates.isEmpty {
+                        FlatmateCards(cards: cards)
+                    }
                 }
                 .padding(.vertical, 8)
                 .frame(maxWidth: 600)
@@ -138,6 +142,24 @@ private struct TickRow: View {
 }
 
 // MARK: - Flatmates
+
+/// In place of the flatmates, for as long as there are none.
+private struct InviteCard: View {
+    var body: some View {
+        NavigationLink {
+            InvitePage()
+        } label: {
+            Label("Invite Flatmates", systemImage: "person.badge.plus")
+                .fontWeight(.medium)
+                .foregroundStyle(.tint)
+                .padding(18)
+                .frame(maxWidth: .infinity)
+                .card()
+        }
+        .buttonStyle(CardButtonStyle())
+        .padding(.horizontal)
+    }
+}
 
 private struct FlatmateCards: View {
     @Environment(Household.self) private var home

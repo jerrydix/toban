@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../utils/task_state.dart';
+import '../views/invite_dialog.dart';
 import '../widgets/secondary_card.dart';
 
 import 'navigation_bar.dart' as nav_bar;
@@ -17,6 +18,7 @@ class DashboardView extends StatefulWidget {
   final List<String> otherNames;
   final List<String> otherUids;
   final bool active;
+  final bool livesAlone;
 
   const DashboardView({
     super.key,
@@ -28,6 +30,7 @@ class DashboardView extends StatefulWidget {
     required this.otherUids,
     required this.username,
     required this.active,
+    required this.livesAlone,
   });
 
   @override
@@ -80,6 +83,8 @@ class _DashboardViewState extends State<DashboardView> {
     double actualHeight = nav_bar.NavBarMetrics.heightOf(context);
     double primaryHeightMultiplier =
         otherRoles.isNotEmpty ? (8 / 10) : 1;
+    // In place of the housemates, for as long as there are none.
+    const inviteHeight = 48.0;
 
     _computeSecondaryLayout();
     final secondaryData = _buildSecondaryCardData();
@@ -154,8 +159,8 @@ class _DashboardViewState extends State<DashboardView> {
                 child: SizedBox(
                   width: clampDouble(
                       MediaQuery.of(context).size.width, 0, 500),
-                  height:
-                      (actualHeight - 20) * primaryHeightMultiplier,
+                  height: (actualHeight - 20) * primaryHeightMultiplier -
+                      (widget.livesAlone ? inviteHeight + 10 : 0),
                   child: Column(
                     children: [
                       Expanded(child: primaryWidget),
@@ -207,6 +212,18 @@ class _DashboardViewState extends State<DashboardView> {
                   ),
                 ),
               ),
+              if (widget.livesAlone)
+                Container(
+                  width: clampDouble(
+                      MediaQuery.of(context).size.width - 20, 0, 500),
+                  height: inviteHeight,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => showInvite(context),
+                    icon: const Icon(Icons.person_add),
+                    label: Text(AppLocalizations.of(context)!.invite),
+                  ),
+                ),
               SecondaryCard(data: secondaryData),
             ],
           ),

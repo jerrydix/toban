@@ -1,4 +1,5 @@
 import 'package:chores/app_router.dart';
+import 'package:chores/user_auth/widgets/invite_hint.dart';
 import 'package:chores/user_auth/widgets/provider_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:chores/user_auth/widgets/form_container.dart';
@@ -98,6 +99,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(
                     height: 30,
                   ),
+                  const InviteHint(),
                   FormContainer(
                     controller: _emailController,
                     hintText: loc.email,

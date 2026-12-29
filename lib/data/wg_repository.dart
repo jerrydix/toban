@@ -7,10 +7,27 @@ import '../utils/task_state.dart';
 import 'backend.dart';
 import 'session.dart';
 
-enum JoinResult { joined, full, missing }
+/// Why nobody can move in: the WG is full, or there is none for the code. The
+/// names are what the server calls it.
+enum InviteRefusal implements Exception { full, missing }
 
-/// A WG as the list of all WGs shows it.
-typedef WgEntry = ({String id, String name, int count, int maxMembers});
+/// What lets others move in with the user: a code to type, and a [link] with it.
+typedef Invite = ({String code, Uri link, DateTime expires});
+
+/// The code in [text], which can also be the link. Null if there is nothing.
+String? inviteCodeIn(String text) {
+  final link = RegExp(r'/join/([\w-]+)').firstMatch(text);
+  final code = (link?[1] ?? text)
+      .toUpperCase()
+      .replaceAll(RegExp('[^A-Z0-9]'), '');
+  return code.isEmpty ? null : code;
+}
+
+/// [code] in two parts, which are easier to read and to type.
+String readableCode(String code) {
+  final half = code.length ~/ 2;
+  return '${code.substring(0, half)}-${code.substring(half)}';
+}
 
 /// Everything about the user's own WG, as the server sent it.
 class WgData {
@@ -52,51 +69,47 @@ class WgRepository {
     }
   }
 
-  /// All WGs, by name.
-  static Stream<List<WgEntry>> watchAll() => watch(const ['wgs/*'], () async {
-        final records = await pb.collection('wgs').getFullList(sort: 'name');
-        return [
-          for (final wg in records)
-            (
-              id: wg.id,
-              name: wg.get<String>('name'),
-              count: wg.get<int>('count'),
-              maxMembers: wg.get<int>('maxMembers'),
-            ),
-        ];
-      });
-
-  /// Creates a WG with the user as its first member and returns its id, or
-  /// null when the name is already taken.
-  static Future<String?> create({
+  /// Creates a WG with the user as its first member and returns its id.
+  static Future<String> create({
     required String name,
     required int week,
     required List<Map<String, dynamic>> roles,
   }) async {
-    try {
-      final answer =
-          await _call('wgs', {'name': name, 'week': week, 'roles': roles});
-      final id = answer['id'] as String;
-      Session.movedTo(id);
-      return id;
-    } on ClientException catch (e) {
-      if (e.response['result'] == 'taken') return null;
-      rethrow;
-    }
+    final answer =
+        await _call('wgs', {'name': name, 'week': week, 'roles': roles});
+    final id = answer['id'] as String;
+    Session.movedTo(id);
+    return id;
   }
 
-  static Future<JoinResult> join(String wgID) async {
+  /// What lets others move in with the user. The same for all housemates, until
+  /// [renew] replaces it or nobody has asked for it for a week. Throws an
+  /// [InviteRefusal], like the next two.
+  static Future<Invite> invite({bool renew = false}) =>
+      _withInvite('invite', {'renew': renew}, (answer) {
+        final code = answer['code'] as String;
+        return (
+          code: code,
+          link: pb.buildURL('/join/$code'),
+          expires: DateTime.parse(answer['expires'] as String).toLocal(),
+        );
+      });
+
+  /// The name of the WG that [code] is for.
+  static Future<String> lookUp(String code) =>
+      _withInvite('invited', {'code': code}, (answer) => answer['name'] as String);
+
+  static Future<void> join(String code) => _withInvite('join', {'code': code},
+      (answer) => Session.movedTo(answer['id'] as String));
+
+  static Future<T> _withInvite<T>(String path, Map<String, dynamic> body,
+      T Function(Map<String, dynamic> answer) read) async {
     try {
-      await _call('wgs/${Uri.encodeComponent(wgID)}/join');
-      Session.movedTo(wgID);
-      return JoinResult.joined;
+      return read(await _call(path, body));
     } on ClientException catch (e) {
-      switch (e.response['result']) {
-        case 'full':
-          return JoinResult.full;
-        case 'missing':
-          return JoinResult.missing;
-      }
+      final refusal =
+          InviteRefusal.values.asNameMap()[e.response['result']];
+      if (refusal != null) throw refusal;
       rethrow;
     }
   }

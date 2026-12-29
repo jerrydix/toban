@@ -225,6 +225,11 @@ class Other {
       client.send<Map<String, dynamic>>('/api/toban/$path',
           method: 'POST', body: body);
 
+  /// The code that lets others move in with them.
+  Future<String> invite() async => (await call('invite'))['code'] as String;
+
+  Future<void> joinWith(String code) => call('join', {'code': code});
+
   Future<String> create(String name, List<Map<String, dynamic>> roles) async =>
       (await call(
               'wgs', {'name': name, 'week': thisWeek, 'roles': roles}))['id']

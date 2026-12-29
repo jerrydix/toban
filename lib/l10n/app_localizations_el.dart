@@ -97,9 +97,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get wg_settings => 'Ρυθμίσεις κοινού διαμερίσματος';
 
   @override
-  String get select_wg => 'Επιλέξτε κοινό διαμέρισμα';
-
-  @override
   String get forgot_pw => 'Ξεχάσατε τον κωδικό πρόσβασης;';
 
   @override
@@ -122,15 +119,8 @@ class AppLocalizationsEl extends AppLocalizations {
   String get wg_use_template => 'Χρήση προτύπου καθηκόντων';
 
   @override
-  String get wg_exists =>
-      'Αυτό το όνομα χρησιμοποιείται ήδη. Παρακαλώ επιλέξτε άλλο.';
-
-  @override
   String get wg_full =>
       'Αυτή η ομάδα είναι γεμάτη, δεν μπορείτε να συμμετάσχετε.';
-
-  @override
-  String get wg_gone => 'Αυτή η ομάδα δεν υπάρχει πλέον.';
 
   @override
   String get something_wrong => 'Κάτι πήγε στραβά. Δοκίμασε ξανά.';
@@ -591,4 +581,73 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get terms => 'Όροι χρήσης';
+
+  @override
+  String get join_wg => 'Συμμετοχή σε κοινό διαμέρισμα';
+
+  @override
+  String get invite_code => 'Κωδικός πρόσκλησης';
+
+  @override
+  String get join => 'Συμμετοχή';
+
+  @override
+  String get join_hint =>
+      'Χρειάζεσαι έναν κωδικό από κάποιον που μένει εκεί. Θα τον βρει στις ρυθμίσεις του, στο «Πρόσκληση συγκατοίκων».';
+
+  @override
+  String join_t(String name) {
+    return 'Συμμετοχή στο «$name»;';
+  }
+
+  @override
+  String get scan_qr => 'Σάρωση κωδικού QR';
+
+  @override
+  String get invite => 'Πρόσκληση συγκατοίκων';
+
+  @override
+  String get invite_text =>
+      'Οι συγκάτοικοί σου μπορούν να το σαρώσουν με την κάμερα του κινητού τους, ή στείλε τους τον σύνδεσμο.';
+
+  @override
+  String invite_until(String date) {
+    return 'Ισχύει έως $date';
+  }
+
+  @override
+  String get invite_link => 'Αντιγραφή συνδέσμου';
+
+  @override
+  String get invite_new => 'Νέος κωδικός';
+
+  @override
+  String get invite_new_t => 'Δημιουργία νέου κωδικού;';
+
+  @override
+  String get invite_new_text =>
+      'Ο παλιός κωδικός και ο σύνδεσμός του δεν θα λειτουργούν πλέον.';
+
+  @override
+  String get invite_invalid => 'Αυτός ο κωδικός δεν ισχύει. Ζήτησε έναν νέο.';
+
+  @override
+  String get invite_full =>
+      'Το κοινό σας διαμέρισμα είναι γεμάτο, δεν μπορεί να μπει κανείς άλλος.';
+
+  @override
+  String get invited =>
+      'Έχεις πρόσκληση σε κοινό διαμέρισμα. Συνδέσου ή κάνε εγγραφή για να συμμετάσχεις.';
+
+  @override
+  String invited_app(String code) {
+    return 'Στην εφαρμογή, γράψε αυτόν τον κωδικό: $code';
+  }
+
+  @override
+  String get invited_iphone => 'Άνοιγμα στην εφαρμογή για iPhone';
+
+  @override
+  String get invite_elsewhere =>
+      'Μένεις ήδη σε κοινό διαμέρισμα. Αποχώρησε πρώτα από αυτό για να μπεις σε άλλο.';
 }

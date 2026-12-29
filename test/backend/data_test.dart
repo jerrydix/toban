@@ -47,7 +47,7 @@ void main() {
   setUp(() => server.newDevice());
 
   Future<String> createWg() async => (await WgRepository.create(
-      name: unique('Flat'), week: thisWeek, roles: roles))!;
+      name: unique('Flat'), week: thisWeek, roles: roles));
 
   group('session', () {
     test('survives closing the app, until signing out', () async {
@@ -158,7 +158,7 @@ void main() {
 
       // The same account on another phone.
       final mine = await server.admin.collection('users').impersonate(me.id, 60);
-      await Other(mine, me.id, '').call('wgs/$wg/join');
+      await Other(mine, me.id, '').joinWith(await other.invite());
       await until(() => Session.current?.wgId == wg, 'the join');
       await Other(mine, me.id, '').call('leave');
       await until(() => Session.current?.wgId == null, 'leaving');
@@ -305,7 +305,7 @@ void main() {
   });
 
   group('WG', () {
-    test('create, and a name that is taken', () async {
+    test('create, also with a name that others have', () async {
       await server.signUp('Ann');
       final name = unique('Flat');
       final wg =
@@ -315,53 +315,58 @@ void main() {
 
       await server.newDevice();
       await server.signUp('Bob');
-      expect(
-          await WgRepository.create(name: name, week: 1, roles: const []),
-          isNull);
-      expect(Session.current!.wgId, isNull);
+      final other =
+          await WgRepository.create(name: name, week: thisWeek, roles: roles);
+      expect(other, isNot(wg));
+      expect(Session.current!.wgId, other);
     });
 
     test('join and leave', () async {
       final ann = await server.other('Ann');
-      final wg = await ann.create(unique('Flat'), roles);
+      final name = unique('Flat');
+      final wg = await ann.create(name, roles);
+      final code = await ann.invite();
       await server.signUp('Bob');
-      expect(await WgRepository.join('no-such-wg'), JoinResult.missing);
-      expect(await WgRepository.join('../../x?y#z'), JoinResult.missing);
-      expect(await WgRepository.join(wg), JoinResult.joined);
+      Matcher refused(InviteRefusal why) => throwsA(why);
+      for (final wrong in ['ABCDEFGH', '', wg, '../../x?y#z']) {
+        await expectLater(
+            WgRepository.lookUp(wrong), refused(InviteRefusal.missing));
+        await expectLater(
+            WgRepository.join(wrong), refused(InviteRefusal.missing));
+      }
+      expect(await WgRepository.lookUp(code), name);
+      expect(Session.current!.wgId, isNull);
+      await WgRepository.join(code);
       expect(Session.current!.wgId, wg);
-      expect(await WgRepository.join(wg), JoinResult.joined);
+      await WgRepository.join(code);
+      expect(Session.current!.wgId, wg);
 
       await WgRepository.leave();
       expect(Session.current!.wgId, isNull);
+      final next = await ann.invite();
       for (var i = 0; i < 3; i++) {
-        await (await server.other('P$i')).call('wgs/$wg/join');
+        await (await server.other('P$i')).joinWith(next);
       }
-      expect(await WgRepository.join(wg), JoinResult.full);
+      await expectLater(WgRepository.join(next), refused(InviteRefusal.full));
       expect(Session.current!.wgId, isNull);
     });
 
-    test('the list of all WGs stays current', () async {
-      final ann = await server.other('Ann');
-      final names = [unique('B'), unique('A')];
-      await ann.create(names[0], const []);
-      await server.signUp('Watcher');
-      List<WgEntry> shown = const [];
-      final watching = WgRepository.watchAll().listen((wgs) => shown = wgs);
-      addTearDown(watching.cancel);
-      WgEntry? entry(String name) =>
-          shown.where((wg) => wg.name == name).firstOrNull;
-      await until(() => entry(names[0]) != null, 'the first WG');
-      await until(() => pb.realtime.clientId.isNotEmpty, 'the connection');
-      final bob = await server.other('Bob');
-      final second = await bob.create(names[1], const []);
-      await until(() => entry(names[1]) != null, 'the second WG');
-      expect(shown.indexWhere((wg) => wg.name == names[1]),
-          lessThan(shown.indexWhere((wg) => wg.name == names[0])));
-      await (await server.other('Cat')).call('wgs/$second/join');
-      await until(() => entry(names[1])?.count == 2, 'the new count');
-      expect(entry(names[1])!.maxMembers, 4);
-      await ann.call('leave');
-      await until(() => entry(names[0]) == null, 'the deletion');
+    test('invite somebody', () async {
+      await server.signUp('Ann');
+      await WgRepository.create(
+          name: unique('Flat'), week: thisWeek, roles: roles);
+      final first = await WgRepository.invite();
+      expect('${first.link}', '${server.url}/join/${first.code}');
+      expect(first.expires.difference(DateTime.now()).inHours, 7 * 24 - 1);
+      expect((await WgRepository.invite()).code, first.code);
+      final second = await WgRepository.invite(renew: true);
+      expect(second.code, isNot(first.code));
+
+      for (var i = 0; i < 3; i++) {
+        await (await server.other('P$i')).joinWith(second.code);
+      }
+      await expectLater(
+          WgRepository.invite(), throwsA(InviteRefusal.full));
     });
 
     test('a device that is wrong about the WG finds out', () async {
@@ -379,9 +384,10 @@ void main() {
       final users = [
         for (final name in ['A', 'B', 'C']) await server.other(name)
       ];
-      final wg = await users.first.create(unique('Flat'), roles);
+      await users.first.create(unique('Flat'), roles);
+      final code = await users.first.invite();
       for (final user in users.skip(1)) {
-        await user.call('wgs/$wg/join');
+        await user.joinWith(code);
       }
       final rotas = <Map<String, List<String>>>[];
       for (final user in users) {
@@ -421,7 +427,7 @@ void main() {
       await until(() => manager.memberCount == 1, 'the WG');
 
       final bob = await server.other('Bob');
-      await bob.call('wgs/$wg/join');
+      await bob.joinWith((await WgRepository.invite()).code);
       await until(() => manager.members.join() == 'Bob', 'Bob');
       await bob.call('ticks', {
         'ticks': {
@@ -501,7 +507,8 @@ void main() {
     test('settings are saved, or refused as a whole', () async {
       final me = await server.signUp('Ann');
       final wg = await createWg();
-      await (await server.other('Bob')).call('wgs/$wg/join');
+      await (await server.other('Bob'))
+          .joinWith((await WgRepository.invite()).code);
       await manager.fetchWGData();
       await manager.updateAlgorithm(AssignmentAlgorithm.fixed);
       expect((await server.plan(wg)).get<String>('algorithm'), 'fixed');
@@ -580,7 +587,7 @@ void main() {
 
     test('of housemates appear along with the own', () async {
       final bob = await server.other('Bob');
-      await bob.call('wgs/$wg/join');
+      await bob.joinWith((await WgRepository.invite()).code);
       await bob.call('ticks', {
         'ticks': {
           'Alpha': {'a1': true}
@@ -658,7 +665,7 @@ void main() {
         () async {
       // Allowed to tick the same chores, so the server would not object.
       final bob = await server.other('Bob');
-      await bob.call('wgs/$wg/join');
+      await bob.joinWith((await WgRepository.invite()).code);
       final first = manager.setTicks({
         'Zeta': {'z1': true}
       });

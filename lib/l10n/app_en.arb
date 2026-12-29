@@ -28,7 +28,6 @@
   "leave_wg": "Leave shared apartment",
   "leave_wg_t": "Are you sure you want to leave the shared apartment?",
   "wg_settings": "Shared apartment options",
-  "select_wg": "Select shared apartment",
   "forgot_pw": "Forgot password?",
   "reset_pw": "Reset password",
   "reset_pw_t": "Enter your email address and receive a link to reset your password.",
@@ -36,9 +35,7 @@
   "new_wg": "Create new shared apartment",
   "wg_name": "Name",
   "wg_use_template": "Use chores template",
-  "wg_exists": "This name is already taken. Please choose another one.",
   "wg_full": "This WG is full, you cannot join.",
-  "wg_gone": "This WG no longer exists.",
   "something_wrong": "Something went wrong. Please try again.",
   "no_connection": "No connection to the server.",
   "not_saved": "Not saved. Please check your connection and try again.",
@@ -232,5 +229,45 @@
   "code_wait": "Too many wrong codes. Please wait a while and try again.",
   "code_too_late": "That took too long. Please sign in again.",
   "privacy_policy": "Privacy policy",
-  "terms": "Terms of use"
+  "terms": "Terms of use",
+  "join_wg": "Join a shared apartment",
+  "invite_code": "Invite code",
+  "join": "Join",
+  "join_hint": "You need a code from somebody who lives there. They find it in their settings, under “Invite flatmates”.",
+  "join_t": "Join \"{name}\"?",
+  "@join_t": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scan_qr": "Scan QR code",
+  "invite": "Invite flatmates",
+  "invite_text": "Let your flatmates scan this with the camera of their phone, or send them the link.",
+  "invite_until": "Valid until {date}",
+  "@invite_until": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invite_link": "Copy link",
+  "invite_new": "New code",
+  "invite_new_t": "Make a new code?",
+  "invite_new_text": "The old code and its link then stop working.",
+  "invite_invalid": "This code is not valid. Please ask for a new one.",
+  "invite_full": "Your shared apartment is full, nobody else can join.",
+  "invited": "You have an invite to a shared apartment. Log in or sign up to join it.",
+  "invited_app": "In the app, enter this code: {code}",
+  "@invited_app": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "invited_iphone": "Open in the iPhone app",
+  "invite_elsewhere": "You already live in a shared apartment. Leave it first to join another one."
 }

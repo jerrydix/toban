@@ -1,7 +1,7 @@
 // Accounts and live updates.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { household, listen, startServer, until } from './server.mjs';
+import { household, inviteOf, listen, startServer, until } from './server.mjs';
 
 let server;
 before(async () => { server = await startServer(); });
@@ -149,7 +149,7 @@ describe('live updates', () => {
     const [a, b] = [await server.user(), await server.user()];
     const wg = await household(a);
     const live = await listen(server.url, b, [`users/${b.id}`]);
-    await b.call(`wgs/${wg}/join`);
+    await b.call('join', { code: await inviteOf(a) });
     await until(() => live.events.some((e) => e.record.wg === wg), 'the join');
     await b.call('leave');
     await until(() => live.events.at(-1).record.wg === '', 'leaving');
@@ -163,21 +163,9 @@ describe('live updates', () => {
     await until(() => live.events.at(-1)?.record.wg === '', 'leaving');
     live.close();
   });
-  it('the WG list follows new, changed and deleted WGs', async () => {
-    const [watcher, a, b] = [await server.user(), await server.user(), await server.user()];
-    const live = await listen(server.url, watcher, ['wgs/*']);
-    const wg = await household(a, b);
-    await a.call('leave');
-    await b.call('leave');
-    const mine = () => live.events.filter((e) => e.record.id === wg);
-    await until(() => mine().some((e) => e.action === 'delete'), 'the deletion');
-    assert.deepEqual(mine().filter((e) => e.action !== 'delete').map((e) => e.record.count),
-      [1, 2, 1]);
-    live.close();
-  });
-  it('chores and housemates reach members only, and only while they live there', async () => {
+  it('a WG, its chores and its people reach members only, and only while they live there', async () => {
     const [a, b, outsider] = [await server.user(), await server.user(), await server.user()];
-    const topics = ['wg_plans/*', 'members/*', `users/${a.id}`];
+    const topics = ['wgs/*', 'wg_plans/*', 'members/*', `users/${a.id}`];
     // Everybody listens before anything happens, so what they may see has to
     // change while they are connected.
     const [liveB, liveOutsider] = await Promise.all(

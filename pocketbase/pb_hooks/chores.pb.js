@@ -8,7 +8,17 @@ routerAdd("POST", "/api/toban/wgs", (e) => {
   return reply(e, create);
 }, $apis.requireAuth("users"));
 
-routerAdd("POST", "/api/toban/wgs/{id}/join", (e) => {
+routerAdd("POST", "/api/toban/invite", (e) => {
+  const { reply, invite } = require(`${__hooks}/wg.js`);
+  return reply(e, invite);
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/toban/invited", (e) => {
+  const { reply, lookUp } = require(`${__hooks}/wg.js`);
+  return reply(e, lookUp);
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/toban/join", (e) => {
   const { reply, join } = require(`${__hooks}/wg.js`);
   return reply(e, join);
 }, $apis.requireAuth("users"));

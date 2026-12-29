@@ -26,8 +26,6 @@ struct HouseholdTests {
         #expect(hers.roles().map(\.name) == ["Kitchen", "Bath"])
         #expect(hers.flatmates.isEmpty)
 
-        let list = Apartments(session: ben)
-        await #expect(throws: Apartments.Refusal.nameTaken) { try await list.create(name: name, roles: []) }
         let his = try await ben.join(ann)
         await hers.reload()
         #expect(his.people.map(\.name) == ["Ben", "Ann"])
@@ -43,34 +41,38 @@ struct HouseholdTests {
         #expect(hers.people.map(\.name) == ["Ann"])
     }
 
-    @Test func fullAndGone() async throws {
+    @Test func inviteAndRefuse() async throws {
         let server = try await TestServer.shared.value
-        let ann = try await server.person("Ann")
+        let ann = try await server.person("Ann"), eve = try await server.person("Eve")
         let hers = try await ann.create()
-        for name in ["B", "C", "D"] { _ = try await server.person(name).join(ann) }
-        let eve = try await server.person("Eve")
-        let list = Apartments(session: eve)
-        await list.reload()
-        let flat = try #require(list.all?.first { $0.name == hers.name })
-        #expect(flat.isFull)
-        await #expect(throws: Apartments.Refusal.full) { try await list.join(flat) }
+        let first = try await ann.invite()
+        #expect(first.link.absoluteString == "\(ann.server.url.absoluteString)/join/\(first.code)")
+        #expect(abs(first.expires.timeIntervalSinceNow - 7 * 24 * 3600) < 60)
+        #expect(try await ann.invite().code == first.code)
+        let second = try await ann.invite(renew: true)
 
-        let own = try await eve.create()
-        let ownFlat = Apartment(id: eve.account!.wgID!, name: own.name, count: 1, maxMembers: 4)
-        try await own.leave()
-        await #expect(throws: Apartments.Refusal.missing) { try await list.join(ownFlat) }
+        for wrong in [first.code, "", "ABCDEFGH", ann.account!.wgID!] {
+            await #expect(throws: Invite.Refusal.missing) { try await eve.apartment(for: wrong) }
+            await #expect(throws: Invite.Refusal.missing) { try await eve.join(with: wrong) }
+        }
+        #expect(try await eve.apartment(for: second.code) == hers.name)
+        #expect(eve.account?.wgID == nil)
+
+        for name in ["B", "C", "D"] { try await server.person(name).join(with: second.code) }
+        await #expect(throws: Invite.Refusal.full) { try await eve.join(with: second.code) }
+        await #expect(throws: Invite.Refusal.full) { try await ann.invite() }
+        #expect(eve.account?.wgID == nil)
     }
 
-    @Test func theListFollowsAlong() async throws {
-        let server = try await TestServer.shared.value
-        let list = Apartments(session: try await server.person("Ann"))
-        let following = Task { await list.follow() }
-        defer { following.cancel() }
-        try await until("the list") { list.all != nil }
-        let home = try await server.person("Ben").create()
-        try await until("the new one") { list.all?.contains { $0.name == home.name } ?? false }
-        try await home.leave()
-        try await until("it to go") { !(list.all?.contains { $0.name == home.name } ?? true) }
+    @Test(arguments: [
+        "ABCD2345", " abcd-2345 ", "https://toban.jeremydix.com/join/ABCD2345",
+        "Move in with us: https://toban.jeremydix.com/join/abcd-2345?from=chat :)",
+        "com.jeremydix.toban://join/ABCD2345",
+    ])
+    func findsTheCode(text: String) {
+        #expect(Invite.code(in: text) == "ABCD2345")
+        #expect(Invite.readable("ABCD2345") == "ABCD-2345")
+        #expect(Invite.code(in: " - ") == nil)
     }
 
     @Test func whatFlatmatesChangeArrives() async throws {
@@ -90,10 +92,12 @@ struct HouseholdTests {
         try await until("the algorithm") { hers.algorithm == .fixed }
         try await his.setActive(false)
         try await until("the time off") { hers.flatmates.isEmpty }
+        #expect(!hers.livesAlone)
         try await his.setActive(true)
         try await until("the return") { !hers.flatmates.isEmpty }
         try await his.leave()
         try await until("the move") { hers.people.map(\.name) == ["Ann"] }
+        #expect(hers.livesAlone)
 
         // Her own phone notices what she does on her iPad.
         let iPad = server.phone(vault: vault)
@@ -238,10 +242,8 @@ struct HouseholdTests {
         try await session.signUp(name: "Ann", email: "ann@example.com", password: password)
         let home = try await session.create([kitchen])
         try await home.tick([(kitchen, kitchen.chores[0])], done: true)
-        let list = Apartments(session: session)
-        let following = [Task { await list.follow() }, Task { await session.follow() }]
+        let following = [Task { await home.follow() }, Task { await session.follow() }]
         defer { following.forEach { $0.cancel() } }
-        try await until("the list") { list.all?.count == 1 }
 
         try await server.outage {
             // Back to what it was, as it is not saved.
@@ -265,9 +267,8 @@ struct HouseholdTests {
             #expect(isUnreachable(error))
         }
         // Finds its way back, and notices what comes after.
-        _ = try await server.person("Ben").create()
-        try await until("the second apartment") { list.all?.count == 2 }
-        await home.reload()
+        _ = try await server.person("Ben").join(session)
+        try await until("Ben") { home.people.count == 2 }
         #expect(done(home) == ["Dishes"])
     }
 }

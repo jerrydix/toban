@@ -318,6 +318,34 @@
         }
       }
     },
+    "Allow toban to use the camera in Settings, or type the code." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube toban in den Einstellungen den Zugriff auf die Kamera oder gib den Code ein."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επίτρεψε στο toban να χρησιμοποιεί την κάμερα στις Ρυθμίσεις ή γράψε τον κωδικό."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешите toban доступ к камере в Настройках или введите код."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在设置中允许 toban 使用相机，或手动输入邀请码。"
+          }
+        }
+      }
+    },
     "Already have an account?" : {
       "localizations" : {
         "de" : {
@@ -1747,6 +1775,62 @@
         }
       }
     },
+    "Invite Code" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einladungscode"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Κωδικός πρόσκλησης"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Код приглашения"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请码"
+          }
+        }
+      }
+    },
+    "Invite Flatmates" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitbewohner einladen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πρόσκληση συγκατοίκων"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пригласить соседей"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请室友"
+          }
+        }
+      }
+    },
     "Join" : {
       "localizations" : {
         "de" : {
@@ -1859,6 +1943,34 @@
         }
       }
     },
+    "Leave it first to join another one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlasse sie zuerst, um einer anderen beizutreten."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αποχώρησε πρώτα από αυτό για να μπεις σε άλλο."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала покиньте его, чтобы вступить в другое."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先退出，再加入其他公寓。"
+          }
+        }
+      }
+    },
     "Leave shared apartment" : {
       "localizations" : {
         "de" : {
@@ -1883,6 +1995,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出合租公寓"
+          }
+        }
+      }
+    },
+    "Let your flatmates scan this with the camera of their phone, or send them the link. It is valid until %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass deine Mitbewohner das mit der Kamera ihres Handys scannen oder schick ihnen den Link. Er gilt bis %@."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Οι συγκάτοικοί σου μπορούν να το σαρώσουν με την κάμερα του κινητού τους, ή στείλε τους τον σύνδεσμο. Ισχύει έως %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пусть соседи отсканируют это камерой телефона, или отправьте им ссылку. Действует до %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让室友用手机相机扫描此码，或将链接发送给他们。有效期至%@。"
           }
         }
       }
@@ -2139,6 +2279,34 @@
         }
       }
     },
+    "Make a New Code?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuen Code erstellen?"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δημιουργία νέου κωδικού;"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать новый код?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生成新的邀请码？"
+          }
+        }
+      }
+    },
     "More" : {
       "localizations" : {
         "de" : {
@@ -2223,6 +2391,34 @@
         }
       }
     },
+    "New Code" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Code"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Νέος κωδικός"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый код"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新邀请码"
+          }
+        }
+      }
+    },
     "New password" : {
       "localizations" : {
         "de" : {
@@ -2247,6 +2443,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新密码"
+          }
+        }
+      }
+    },
+    "No Camera" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Kamera"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν υπάρχει κάμερα"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет камеры"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法使用相机"
           }
         }
       }
@@ -2391,34 +2615,6 @@
         }
       }
     },
-    "No shared apartments yet" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch keine WGs"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν υπάρχουν κοινά διαμερίσματα ακόμα"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Пока нет общежитий"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂无合租公寓"
-          }
-        }
-      }
-    },
     "No tasks yet" : {
       "localizations" : {
         "de" : {
@@ -2443,6 +2639,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂无任务"
+          }
+        }
+      }
+    },
+    "Nobody else can join." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niemand kann mehr beitreten."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν μπορεί να μπει κανείς άλλος."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше никто не может вступить."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他人无法加入。"
           }
         }
       }
@@ -2839,6 +3063,34 @@
         }
       }
     },
+    "Please ask for a new one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte frag nach einem neuen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ζήτησε έναν νέο."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Попросите новый."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请索取新的邀请码。"
+          }
+        }
+      }
+    },
     "Please check your connection and try again." : {
       "localizations" : {
         "de" : {
@@ -2923,6 +3175,34 @@
         }
       }
     },
+    "Point the camera at the QR code of your invite." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte die Kamera auf den QR-Code deiner Einladung."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Στρέψε την κάμερα στον κωδικό QR της πρόσκλησης."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Наведите камеру на QR-код приглашения."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将相机对准邀请的二维码。"
+          }
+        }
+      }
+    },
     "Privacy Policy" : {
       "localizations" : {
         "de" : {
@@ -2975,6 +3255,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "个人资料"
+          }
+        }
+      }
+    },
+    "QR code" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-Code"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Κωδικός QR"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-код"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二维码"
           }
         }
       }
@@ -3513,6 +3821,34 @@
         }
       }
     },
+    "Scan QR Code" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-Code scannen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σάρωση κωδικού QR"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сканировать QR-код"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫描二维码"
+          }
+        }
+      }
+    },
     "Schedule" : {
       "localizations" : {
         "de" : {
@@ -3537,34 +3873,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "时间"
-          }
-        }
-      }
-    },
-    "Select shared apartment" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "WG auswählen"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Επιλέξτε κοινό διαμέρισμα"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выберите общежитие"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择合租公寓"
           }
         }
       }
@@ -3649,6 +3957,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "设置"
+          }
+        }
+      }
+    },
+    "Share Link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link teilen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Κοινή χρήση συνδέσμου"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поделиться ссылкой"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享链接"
+          }
+        }
+      }
+    },
+    "Shared Apartment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WG"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Κοινό διαμέρισμα"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Общежитие"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合租公寓"
           }
         }
       }
@@ -3905,6 +4269,34 @@
         }
       }
     },
+    "The old code and its link then stop working." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der alte Code und sein Link funktionieren dann nicht mehr."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο παλιός κωδικός και ο σύνδεσμός του δεν θα λειτουργούν πλέον."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Старый код и ссылка перестанут работать."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧的邀请码和链接将失效。"
+          }
+        }
+      }
+    },
     "The password needs at least 8 characters." : {
       "localizations" : {
         "de" : {
@@ -4073,6 +4465,34 @@
         }
       }
     },
+    "This code is not valid." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Code ist nicht gültig."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αυτός ο κωδικός δεν ισχύει."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот код недействителен."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此邀请码无效。"
+          }
+        }
+      }
+    },
     "This device already has a passkey for your account." : {
       "localizations" : {
         "de" : {
@@ -4125,6 +4545,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此设备不支持通行密钥。"
+          }
+        }
+      }
+    },
+    "This is not an invite to a shared apartment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist keine Einladung in eine WG."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αυτό δεν είναι πρόσκληση σε κοινό διαμέρισμα."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это не приглашение в общежитие."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是合租公寓的邀请。"
           }
         }
       }
@@ -4185,34 +4633,6 @@
         }
       }
     },
-    "This WG no longer exists." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese WG existiert nicht mehr."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Αυτή η ομάδα δεν υπάρχει πλέον."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Эта группа больше не существует."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该合租组已不存在。"
-          }
-        }
-      }
-    },
     "This account is already linked to another toban account." : {
       "localizations" : {
         "de" : {
@@ -4265,34 +4685,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "该角色下已存在此家务。"
-          }
-        }
-      }
-    },
-    "This name is already taken. Please choose another one." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Name ist bereits vergeben. Bitte wähle einen anderen."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Αυτό το όνομα χρησιμοποιείται ήδη. Παρακαλώ επιλέξτε άλλο."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Это имя уже занято. Пожалуйста, выберите другое."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该名称已被使用，请选择其他名称。"
           }
         }
       }
@@ -5137,6 +5529,34 @@
         }
       }
     },
+    "You already live in a shared apartment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du wohnst schon in einer WG."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μένεις ήδη σε κοινό διαμέρισμα."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы уже живёте в общежитии."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已住在一个合租公寓中。"
+          }
+        }
+      }
+    },
     "You are not available to work." : {
       "localizations" : {
         "de" : {
@@ -5217,6 +5637,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "之后您将无法再使用它登录。请同时在“密码”App 中将其删除。"
+          }
+        }
+      }
+    },
+    "You have an invite to a shared apartment. Log in or sign up to join it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast eine Einladung in eine WG. Logge dich ein oder registriere dich, um beizutreten."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Έχεις πρόσκληση σε κοινό διαμέρισμα. Συνδέσου ή κάνε εγγραφή για να συμμετάσχεις."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вас пригласили в общежитие. Войдите или зарегистрируйтесь, чтобы вступить."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你收到了合租公寓的邀请。请登录或注册后加入。"
+          }
+        }
+      }
+    },
+    "You need a code from somebody who lives there. They find it in their settings, under “Invite Flatmates”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du brauchst einen Code von jemandem, der dort wohnt. Er steht dort in den Einstellungen unter „Mitbewohner einladen“."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Χρειάζεσαι έναν κωδικό από κάποιον που μένει εκεί. Θα τον βρει στις ρυθμίσεις του, στο «Πρόσκληση συγκατοίκων»."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужен код от того, кто там живёт. Он находится в настройках, в разделе «Пригласить соседей»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你需要向住在那里的人索取邀请码。他们可以在设置中的“邀请室友”里找到。"
           }
         }
       }
@@ -5303,6 +5779,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请查看您的身份验证器应用。"
+          }
+        }
+      }
+    },
+    "Your shared apartment is full." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine WG ist voll."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το κοινό σας διαμέρισμα είναι γεμάτο."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваше общежитие заполнено."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的合租公寓已满。"
           }
         }
       }

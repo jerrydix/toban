@@ -96,9 +96,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get wg_settings => 'WG Einstellungen';
 
   @override
-  String get select_wg => 'WG auswählen';
-
-  @override
   String get forgot_pw => 'Passwort vergessen?';
 
   @override
@@ -121,14 +118,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get wg_use_template => 'Aufgabenvorlage verwenden';
 
   @override
-  String get wg_exists =>
-      'Dieser Name ist bereits vergeben. Bitte wähle einen anderen.';
-
-  @override
   String get wg_full => 'Diese WG ist voll, du kannst nicht beitreten.';
-
-  @override
-  String get wg_gone => 'Diese WG existiert nicht mehr.';
 
   @override
   String get something_wrong =>
@@ -593,4 +583,73 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get terms => 'Nutzungsbedingungen';
+
+  @override
+  String get join_wg => 'WG beitreten';
+
+  @override
+  String get invite_code => 'Einladungscode';
+
+  @override
+  String get join => 'Beitreten';
+
+  @override
+  String get join_hint =>
+      'Du brauchst einen Code von jemandem, der dort wohnt. Er steht dort in den Einstellungen unter „Mitbewohner einladen“.';
+
+  @override
+  String join_t(String name) {
+    return '„$name“ beitreten?';
+  }
+
+  @override
+  String get scan_qr => 'QR-Code scannen';
+
+  @override
+  String get invite => 'Mitbewohner einladen';
+
+  @override
+  String get invite_text =>
+      'Lass deine Mitbewohner das mit der Kamera ihres Handys scannen oder schick ihnen den Link.';
+
+  @override
+  String invite_until(String date) {
+    return 'Gültig bis $date';
+  }
+
+  @override
+  String get invite_link => 'Link kopieren';
+
+  @override
+  String get invite_new => 'Neuer Code';
+
+  @override
+  String get invite_new_t => 'Neuen Code erstellen?';
+
+  @override
+  String get invite_new_text =>
+      'Der alte Code und sein Link funktionieren dann nicht mehr.';
+
+  @override
+  String get invite_invalid =>
+      'Dieser Code ist nicht gültig. Bitte frag nach einem neuen.';
+
+  @override
+  String get invite_full => 'Deine WG ist voll, niemand kann mehr beitreten.';
+
+  @override
+  String get invited =>
+      'Du hast eine Einladung in eine WG. Logge dich ein oder registriere dich, um beizutreten.';
+
+  @override
+  String invited_app(String code) {
+    return 'In der App gibst du diesen Code ein: $code';
+  }
+
+  @override
+  String get invited_iphone => 'In der iPhone-App öffnen';
+
+  @override
+  String get invite_elsewhere =>
+      'Du wohnst schon in einer WG. Verlasse sie zuerst, um einer anderen beizutreten.';
 }

@@ -96,9 +96,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get wg_settings => 'Опции общежития';
 
   @override
-  String get select_wg => 'Выберите общежитие';
-
-  @override
   String get forgot_pw => 'Забыли пароль?';
 
   @override
@@ -121,13 +118,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get wg_use_template => 'Использовать шаблон заданий';
 
   @override
-  String get wg_exists => 'Это имя уже занято. Пожалуйста, выберите другое.';
-
-  @override
   String get wg_full => 'Эта группа заполнена, вы не можете присоединиться.';
-
-  @override
-  String get wg_gone => 'Эта группа больше не существует.';
 
   @override
   String get something_wrong => 'Что-то пошло не так. Попробуйте ещё раз.';
@@ -586,4 +577,72 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get terms => 'Условия использования';
+
+  @override
+  String get join_wg => 'Вступить в общежитие';
+
+  @override
+  String get invite_code => 'Код приглашения';
+
+  @override
+  String get join => 'Вступить';
+
+  @override
+  String get join_hint =>
+      'Нужен код от того, кто там живёт. Он находится в настройках, в разделе «Пригласить соседей».';
+
+  @override
+  String join_t(String name) {
+    return 'Вступить в «$name»?';
+  }
+
+  @override
+  String get scan_qr => 'Сканировать QR-код';
+
+  @override
+  String get invite => 'Пригласить соседей';
+
+  @override
+  String get invite_text =>
+      'Пусть соседи отсканируют это камерой телефона, или отправьте им ссылку.';
+
+  @override
+  String invite_until(String date) {
+    return 'Действует до $date';
+  }
+
+  @override
+  String get invite_link => 'Копировать ссылку';
+
+  @override
+  String get invite_new => 'Новый код';
+
+  @override
+  String get invite_new_t => 'Создать новый код?';
+
+  @override
+  String get invite_new_text => 'Старый код и ссылка перестанут работать.';
+
+  @override
+  String get invite_invalid => 'Этот код недействителен. Попросите новый.';
+
+  @override
+  String get invite_full =>
+      'Ваше общежитие заполнено, больше никто не может вступить.';
+
+  @override
+  String get invited =>
+      'Вас пригласили в общежитие. Войдите или зарегистрируйтесь, чтобы вступить.';
+
+  @override
+  String invited_app(String code) {
+    return 'В приложении введите этот код: $code';
+  }
+
+  @override
+  String get invited_iphone => 'Открыть в приложении для iPhone';
+
+  @override
+  String get invite_elsewhere =>
+      'Вы уже живёте в общежитии. Сначала покиньте его, чтобы вступить в другое.';
 }

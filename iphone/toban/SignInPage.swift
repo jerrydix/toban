@@ -273,6 +273,16 @@ private struct SignInForm<Fields: View, Below: View, Action: View, Footer: View>
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 8)
+                if session.openedInvite != nil {
+                    Label(
+                        "You have an invite to a shared apartment. Log in or sign up to join it.",
+                        systemImage: "envelope.open"
+                    )
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .card()
+                }
                 VStack(spacing: 0) {
                     fields
                 }

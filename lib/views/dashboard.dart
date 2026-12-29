@@ -51,6 +51,7 @@ class _DashboardState extends State<Dashboard> {
           otherUids: _manager.memberUids,
           username: _manager.username,
           active: _manager.active,
+          livesAlone: _manager.livesAlone,
         );
       },
     );

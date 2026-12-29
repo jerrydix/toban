@@ -7,6 +7,7 @@ import '../../l10n/app_localizations.dart';
 import '../../widgets/adaptive.dart';
 import '../../widgets/legal_links.dart';
 import '../auth_flow.dart';
+import '../widgets/invite_hint.dart';
 import '../widgets/provider_buttons.dart';
 
 class SignUpPage extends StatefulWidget {
@@ -72,6 +73,7 @@ class _SignUpPageState extends State<SignUpPage> {
                 const SizedBox(
                   height: 30,
                 ),
+                const InviteHint(),
                 FormContainer(
                   controller: _usernameController,
                   hintText: loc.uname,

@@ -278,12 +278,6 @@ abstract class AppLocalizations {
   /// **'Shared apartment options'**
   String get wg_settings;
 
-  /// No description provided for @select_wg.
-  ///
-  /// In en, this message translates to:
-  /// **'Select shared apartment'**
-  String get select_wg;
-
   /// No description provided for @forgot_pw.
   ///
   /// In en, this message translates to:
@@ -326,23 +320,11 @@ abstract class AppLocalizations {
   /// **'Use chores template'**
   String get wg_use_template;
 
-  /// No description provided for @wg_exists.
-  ///
-  /// In en, this message translates to:
-  /// **'This name is already taken. Please choose another one.'**
-  String get wg_exists;
-
   /// No description provided for @wg_full.
   ///
   /// In en, this message translates to:
   /// **'This WG is full, you cannot join.'**
   String get wg_full;
-
-  /// No description provided for @wg_gone.
-  ///
-  /// In en, this message translates to:
-  /// **'This WG no longer exists.'**
-  String get wg_gone;
 
   /// No description provided for @something_wrong.
   ///
@@ -1201,6 +1183,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Terms of use'**
   String get terms;
+
+  /// No description provided for @join_wg.
+  ///
+  /// In en, this message translates to:
+  /// **'Join a shared apartment'**
+  String get join_wg;
+
+  /// No description provided for @invite_code.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code'**
+  String get invite_code;
+
+  /// No description provided for @join.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get join;
+
+  /// No description provided for @join_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'You need a code from somebody who lives there. They find it in their settings, under “Invite flatmates”.'**
+  String get join_hint;
+
+  /// No description provided for @join_t.
+  ///
+  /// In en, this message translates to:
+  /// **'Join \"{name}\"?'**
+  String join_t(String name);
+
+  /// No description provided for @scan_qr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get scan_qr;
+
+  /// No description provided for @invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite flatmates'**
+  String get invite;
+
+  /// No description provided for @invite_text.
+  ///
+  /// In en, this message translates to:
+  /// **'Let your flatmates scan this with the camera of their phone, or send them the link.'**
+  String get invite_text;
+
+  /// No description provided for @invite_until.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String invite_until(String date);
+
+  /// No description provided for @invite_link.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get invite_link;
+
+  /// No description provided for @invite_new.
+  ///
+  /// In en, this message translates to:
+  /// **'New code'**
+  String get invite_new;
+
+  /// No description provided for @invite_new_t.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new code?'**
+  String get invite_new_t;
+
+  /// No description provided for @invite_new_text.
+  ///
+  /// In en, this message translates to:
+  /// **'The old code and its link then stop working.'**
+  String get invite_new_text;
+
+  /// No description provided for @invite_invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is not valid. Please ask for a new one.'**
+  String get invite_invalid;
+
+  /// No description provided for @invite_full.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shared apartment is full, nobody else can join.'**
+  String get invite_full;
+
+  /// No description provided for @invited.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an invite to a shared apartment. Log in or sign up to join it.'**
+  String get invited;
+
+  /// No description provided for @invited_app.
+  ///
+  /// In en, this message translates to:
+  /// **'In the app, enter this code: {code}'**
+  String invited_app(String code);
+
+  /// No description provided for @invited_iphone.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in the iPhone app'**
+  String get invited_iphone;
+
+  /// No description provided for @invite_elsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'You already live in a shared apartment. Leave it first to join another one.'**
+  String get invite_elsewhere;
 }
 
 class _AppLocalizationsDelegate

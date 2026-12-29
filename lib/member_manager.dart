@@ -43,6 +43,8 @@ class MemberManager with ChangeNotifier {
   // only for display.
   List<String> members = [];
   List<String> memberUids = [];
+  // Unlike the names above, this also counts housemates who are away.
+  bool livesAlone = false;
   // Why there is nothing to show yet, if loading has failed.
   Object? loadError;
   bool active = true;
@@ -99,6 +101,7 @@ class MemberManager with ChangeNotifier {
     otherRoles = [];
     members = [];
     memberUids = [];
+    livesAlone = false;
     loadError = null;
     active = true;
     noRepeatWindow = 1;
@@ -267,6 +270,7 @@ class MemberManager with ChangeNotifier {
 
     members = [];
     memberUids = [];
+    livesAlone = data.members.length == 1;
     int j = 0;
     primaryIndex = -1;
 

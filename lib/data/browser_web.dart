@@ -44,6 +44,21 @@ Future<Map<String, dynamic>> askForPasskey(
   return jsonDecode(answer.toDart) as Map<String, dynamic>;
 }
 
+/// Whether [scanInvite] works here. Whoever opens the website on a phone has a
+/// camera app that reads the code, and opens the link in it.
+bool get canScan => false;
+
+Future<String> scanInvite(Uri server) => throw UnsupportedError('No scanner');
+
+const _inviteKey = 'invite';
+
+/// The code of the invite that this tab was opened with, for as long as it has
+/// not been used. Still there when the user comes back from a provider.
+String? get openedInvite => window.sessionStorage.getItem(_inviteKey);
+set openedInvite(String? code) => code == null
+    ? window.sessionStorage.removeItem(_inviteKey)
+    : window.sessionStorage.setItem(_inviteKey, code);
+
 /// The address this page was opened with, if that was by somebody coming back
 /// from a provider. Works once, and also takes the answer out of the address
 /// bar: it can only be used once and does not belong in a bookmark.
