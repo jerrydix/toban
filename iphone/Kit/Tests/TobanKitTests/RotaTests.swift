@@ -21,7 +21,7 @@ private struct Expected: Decodable {
 }
 
 @Test func rotaIsTheSameAsOnAndroidAndTheWebsite() {
-    #expect(Expected.dart.rotas.count == 24)
+    #expect(Expected.dart.rotas.count == 30)
     for expected in Expected.dart.rotas {
         let people = (0..<expected.members).map { "m\($0)" }
         let roles = (0..<expected.roles).map { "r\($0)" }

@@ -39,21 +39,32 @@ struct Rota {
         roles.indices.map { people[$0 % people.count] }
     }
 
-    /// Everybody moves on by one each week. Whoever has had fewer roles so far
-    /// goes first. Each week depends on all before it, so this always starts
-    /// with the first.
+    /// Everybody moves on by one each week. Nobody gets a second role while
+    /// somebody else has none. Whoever has had fewer roles so far goes first,
+    /// then whoever has had this one less often. Each week depends on all before
+    /// it, so this always starts with the first.
     private func rotating(_ count: Int) -> [[String]] {
-        var had = Array(repeating: 0, count: people.count)
+        let none = Array(repeating: 0, count: people.count)
+        var had = none
+        var hadRole = Array(repeating: none, count: roles.count)
         var weeks: [[Int]] = []
         for week in 1...count {
             let recent = weeks.suffix(max(noRepeatWindow, 0))
+            var thisWeek = none
             weeks.append(roles.indices.map { role in
-                let rested = people.indices.filter { person in !recent.contains { $0[role] == person } }
-                let pool = rested.isEmpty ? Array(people.indices) : rested
+                let fewest = thisWeek.min()
+                let free = people.indices.filter { thisWeek[$0] == fewest }
+                let rested = free.filter { person in !recent.contains { $0[role] == person } }
+                let pool = rested.isEmpty ? free : rested
                 let next = (role + week) % people.count
                 var best = pool.contains(next) ? next : pool[0]
-                for person in pool where had[person] < had[best] { best = person }
+                for person in pool
+                where (had[person], hadRole[role][person]) < (had[best], hadRole[role][best]) {
+                    best = person
+                }
+                thisWeek[best] += 1
                 had[best] += 1
+                hadRole[role][best] += 1
                 return best
             })
         }

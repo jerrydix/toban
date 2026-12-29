@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:chores/utils/chore_assigner.dart';
@@ -69,6 +71,39 @@ void main() {
       final max = counts.values.reduce((a, b) => a > b ? a : b);
       expect(max - min, lessThanOrEqualTo(2),
           reason: "unfair distribution: $counts");
+    });
+
+    test('fair every week and over the year, for flats of all sizes', () {
+      int spread(Iterable<int> counts) => counts.reduce(max) - counts.reduce(min);
+      for (int people = 2; people <= 8; people++) {
+        for (int count = 1; count <= people + 1; count++) {
+          final reason = '$people people, $count roles';
+          final members = [for (int i = 0; i < people; i++) 'member $i'];
+          final roles = [for (int i = 0; i < count; i++) 'role $i'];
+          final assigner = RotatingAssigner(members, roles, 1);
+          final total = {for (final m in members) m: 0};
+          final perRole = {
+            for (final r in roles) r: {for (final m in members) m: 0}
+          };
+          for (int week = 1; week <= 53; week++) {
+            final assignments = assigner.assignRoles(week);
+            // Nobody has two roles while somebody else has none.
+            expect(spread(assignments.values.map((r) => r.length)),
+                lessThanOrEqualTo(1),
+                reason: '$reason, week $week');
+            assignments.forEach((member, roles) {
+              total[member] = total[member]! + roles.length;
+              for (final role in roles) {
+                perRole[role]![member] = perRole[role]![member]! + 1;
+              }
+            });
+          }
+          expect(spread(total.values), lessThanOrEqualTo(1), reason: reason);
+          for (final times in perRole.values) {
+            expect(spread(times.values), lessThanOrEqualTo(3), reason: reason);
+          }
+        }
+      }
     });
 
     test('handles empty members or roles', () {

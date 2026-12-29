@@ -50,8 +50,14 @@ abstract class RoleAssigner {
 }
 
 /// Rotates assignments each week based on the week number offset.
-/// Includes a no-repeat window so the same person doesn't get the same
-/// role two weeks in a row (configurable window size).
+///
+/// Nobody gets a second role while somebody else has none. Apart from that,
+/// nobody gets a role again within the no-repeat window, unless there is no
+/// other way, and over the year everybody gets as many roles as the others,
+/// and each role as often.
+///
+/// The iPhone app has to come to the same result, see
+/// iphone/Kit/Sources/TobanKit/Rota.swift.
 ///
 /// The assignment for a given week is deterministic: internally the weeks
 /// are always simulated in order starting from week 1, so a single call
@@ -60,6 +66,9 @@ abstract class RoleAssigner {
 class RotatingAssigner extends RoleAssigner {
   final int noRepeatWindow;
   final Map<String, int> _totalChores = {};
+
+  /// Role → member → how often they have had it.
+  final Map<String, Map<String, int>> _timesHad = {};
   final List<Map<String, String>> _history = [];
   int _nextWeek = 1;
 
@@ -70,6 +79,9 @@ class RotatingAssigner extends RoleAssigner {
   void _reset() {
     for (var m in members) {
       _totalChores[m] = 0;
+    }
+    for (var role in roles) {
+      _timesHad[role] = {for (var m in members) m: 0};
     }
     _history.clear();
     _nextWeek = 1;
@@ -103,26 +115,37 @@ class RotatingAssigner extends RoleAssigner {
     final Map<String, String> roleAssignments = {};
     final int m = members.length;
     final int offset = week % m;
+    final thisWeek = {for (var mem in members) mem: 0};
 
     for (int i = 0; i < roles.length; i++) {
       final role = roles[i];
-      // Only members outside the no-repeat window are eligible; fall back
-      // to everyone if the window excludes all of them.
-      final eligible =
-          members.where((mem) => !_hadRoleRecently(mem, role)).toList();
-      final pool = eligible.isEmpty ? members : eligible;
+      final timesHad = _timesHad[role]!;
 
+      // Whoever has the fewest roles this week is next.
+      final fewest = thisWeek.values.reduce(min);
+      final free = members.where((mem) => thisWeek[mem] == fewest).toList();
+      // Of those only members outside the no-repeat window are eligible; fall
+      // back to all of them if the window excludes everyone.
+      final eligible =
+          free.where((mem) => !_hadRoleRecently(mem, role)).toList();
+      final pool = eligible.isEmpty ? free : eligible;
+
+      // Fewest roles so far, then this role the least often, then the rotation.
       final rotationCandidate = members[(i + offset) % m];
       String best =
           pool.contains(rotationCandidate) ? rotationCandidate : pool.first;
       for (var member in pool) {
-        if (_totalChores[member]! < _totalChores[best]!) {
+        final difference = _totalChores[member]! - _totalChores[best]!;
+        if (difference < 0 ||
+            difference == 0 && timesHad[member]! < timesHad[best]!) {
           best = member;
         }
       }
 
       roleAssignments[role] = best;
+      thisWeek[best] = thisWeek[best]! + 1;
       _totalChores[best] = _totalChores[best]! + 1;
+      timesHad[best] = timesHad[best]! + 1;
     }
 
     _history.add(Map.from(roleAssignments));
