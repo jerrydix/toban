@@ -9,8 +9,6 @@
 //
 // Check first, write after: an answer other than 200 does not undo writes.
 
-const DEFAULT_MAX_MEMBERS = 4;
-
 // Without vowels, so that no code is a word, and without what looks alike. There
 // are 28^8 codes: far too many to find one by trying.
 const CODE_ALPHABET = "23456789BCDFGHJKMNPQRSTVWXYZ";
@@ -104,7 +102,7 @@ function create(tx, user, body) {
   const name = String(body.name ?? "").trim();
   const { roles, ticks } = readRoles(body.roles ?? [], {});
   const wg = new Record(tx.findCollectionByNameOrId("wgs"));
-  wg.load({ name, count: 1, maxMembers: DEFAULT_MAX_MEMBERS });
+  wg.load({ name, count: 1 });
   tx.save(wg);
 
   const plan = new Record(tx.findCollectionByNameOrId("wg_plans"));
@@ -122,8 +120,6 @@ function create(tx, user, body) {
   return [200, { result: "created", id: wg.id }];
 }
 
-const isFull = (wg) => wg.getInt("count") >= wg.getInt("maxMembers");
-
 /**
  * POST /api/toban/invite { renew }
  *
@@ -134,7 +130,6 @@ const isFull = (wg) => wg.getInt("count") >= wg.getInt("maxMembers");
 function invite(tx, user, body) {
   const wgId = user.getString("wg");
   if (!wgId) return NO_WG;
-  if (isFull(tx.findRecordById("wgs", wgId))) return [409, { result: "full" }];
 
   let [current] = find(tx, "invites", { wg: wgId });
   if (!current) {
@@ -168,7 +163,6 @@ function invitedTo(tx, body) {
 function lookUp(tx, _user, body) {
   const wg = invitedTo(tx, body);
   if (!wg) return [404, { result: "missing" }];
-  if (isFull(wg)) return [409, { result: "full" }];
   return [200, { name: wg.getString("name") }];
 }
 
@@ -186,8 +180,6 @@ function join(tx, user, body) {
   }
 
   const slots = find(tx, "members", { wg: wgId }).map((m) => m.getInt("slot"));
-  if (slots.length >= wg.getInt("maxMembers")) return [409, { result: "full" }];
-
   let slot = 0;
   while (slots.includes(slot)) slot++;
   addMember(tx, user, wgId, slot);

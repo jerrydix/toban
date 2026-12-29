@@ -77,10 +77,6 @@ struct InvitePage: View {
         switch failure {
         case nil:
             ProgressView()
-        case Invite.Refusal.full?:
-            ContentUnavailableView(
-                "Your shared apartment is full.", systemImage: "person.2.slash",
-                description: Text("Nobody else can join."))
         case let error?:
             FailedView(error: error) { await load() }
         }
@@ -99,9 +95,6 @@ struct InvitePage: View {
         do {
             invite = try await session.invite(renew: true)
             hasCopied = false
-        } catch Invite.Refusal.full {
-            invite = nil
-            failure = Invite.Refusal.full
         } catch {
             problem = Problem(error)
         }

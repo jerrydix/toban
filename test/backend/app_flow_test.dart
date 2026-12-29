@@ -171,9 +171,6 @@ void main() {
     final other = await server.other('Other');
     await other.create(unique('Flat'), const []);
     final code = await other.invite();
-    for (final name in ['A', 'B', 'C']) {
-      await (await server.other(name)).joinWith(code);
-    }
     await server.signUp('Ann');
     await pumpApp(tester);
     await waitFor(tester, find.byType(WGSelection));
@@ -186,7 +183,6 @@ void main() {
     }
 
     await tryCode('not a code', loc.invite_invalid);
-    await tryCode(code, loc.wg_full);
     await server.outage(() => tryCode(code, loc.no_connection));
     expect(Session.current!.wgId, isNull);
   });

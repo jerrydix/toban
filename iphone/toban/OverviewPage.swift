@@ -86,7 +86,8 @@ struct OverviewPage: View {
         .padding(.vertical, 4)
         .frame(minHeight: 54)
         .opacity(week.number < home.week.number ? 0.45 : 1)
-        .background(isCurrent ? Color.card : .clear)
+        // Ends where the lines do, and not under a bar at the side.
+        .background(isCurrent ? Color.card : .clear, ignoresSafeAreaEdges: [])
         .overlay(alignment: .bottom) { Divider() }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])

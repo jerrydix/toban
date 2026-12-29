@@ -119,9 +119,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wg_use_template => 'Use chores template';
 
   @override
-  String get wg_full => 'This WG is full, you cannot join.';
-
-  @override
   String get something_wrong => 'Something went wrong. Please try again.';
 
   @override
@@ -631,10 +628,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get invite_invalid =>
       'This code is not valid. Please ask for a new one.';
-
-  @override
-  String get invite_full =>
-      'Your shared apartment is full, nobody else can join.';
 
   @override
   String get invited =>

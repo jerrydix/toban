@@ -80,9 +80,7 @@ struct Problem {
 
     init(_ error: any Error) {
         switch error {
-        case Invite.Refusal.full:
-            self.init(title: "This WG is full, you cannot join.")
-        case Invite.Refusal.missing:
+        case is Invite.Invalid:
             self.init(title: "This code is not valid.", message: "Please ask for a new one.")
         case _ where isUnreachable(error):
             self.init(title: "No connection to the server.")

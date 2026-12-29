@@ -31,9 +31,9 @@ public struct Invite: Equatable, Sendable {
         return String((pasted.count >= codeLength ? pasted : code(in: text) ?? "").prefix(codeLength))
     }
 
-    /// Why nobody can move in: the apartment is full, or there is none for the
-    /// code. The names are what the server calls it.
-    public enum Refusal: String, Error { case full, missing }
+    /// There is no apartment for a code: it is wrong, has run out or has been
+    /// replaced.
+    public struct Invalid: Error {}
 }
 
 /// Moving in, and letting others do so.
@@ -47,37 +47,36 @@ extension Session {
     }
 
     /// The same for all flatmates, until `renew` replaces it or nobody has asked
-    /// for it for a week. Throws an `Invite.Refusal`, like the next two.
+    /// for it for a week.
     public func invite(renew: Bool = false) async throws -> Invite {
         struct Wishes: Encodable { let renew: Bool }
         struct Answer: Decodable { let code: String, expires: String }
-        let answer: Answer = try await askAboutInvite("invite", Wishes(renew: renew))
+        let answer = try JSONDecoder().decode(Answer.self, from: try await call("invite", Wishes(renew: renew)))
         return Invite(
             code: answer.code,
             link: server.url.appending(path: "join").appending(path: answer.code),
             expires: try Date(serverTime: answer.expires))
     }
 
-    /// The name of the apartment that `code` is for.
+    /// The name of the apartment that `code` is for. Throws `Invite.Invalid` if
+    /// there is none, like `join`.
     public func apartment(for code: String) async throws -> String {
         struct Answer: Decodable { let name: String }
-        let answer: Answer = try await askAboutInvite("invited", ["code": code])
+        let answer: Answer = try await call("invited", code: code)
         return answer.name
     }
 
     public func join(with code: String) async throws {
         struct Answer: Decodable { let id: String }
-        let answer: Answer = try await askAboutInvite("join", ["code": code])
+        let answer: Answer = try await call("join", code: code)
         moved(to: answer.id)
     }
 
-    private func askAboutInvite<Answer: Decodable>(
-        _ function: String, _ body: some Encodable & Sendable
-    ) async throws -> Answer {
+    private func call<Answer: Decodable>(_ function: String, code: String) async throws -> Answer {
         do {
-            return try JSONDecoder().decode(Answer.self, from: try await call(function, body))
-        } catch let error as ServerError {
-            throw error.result.flatMap(Invite.Refusal.init) ?? error
+            return try JSONDecoder().decode(Answer.self, from: try await call(function, ["code": code]))
+        } catch let error as ServerError where error.result == "missing" {
+            throw Invite.Invalid()
         }
     }
 }

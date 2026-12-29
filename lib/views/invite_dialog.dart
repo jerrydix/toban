@@ -23,8 +23,6 @@ Future<Invite?> _load(BuildContext context, {bool renew = false}) async {
   try {
     return await runWithSpinner(
         context, () => WgRepository.invite(renew: renew));
-  } on InviteRefusal {
-    showError(loc.invite_full);
   } catch (e) {
     debugPrint('Loading the invite failed: $e');
     showError(isUnreachable(e) ? loc.no_connection : loc.something_wrong);

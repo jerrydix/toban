@@ -320,12 +320,6 @@ abstract class AppLocalizations {
   /// **'Use chores template'**
   String get wg_use_template;
 
-  /// No description provided for @wg_full.
-  ///
-  /// In en, this message translates to:
-  /// **'This WG is full, you cannot join.'**
-  String get wg_full;
-
   /// No description provided for @something_wrong.
   ///
   /// In en, this message translates to:
@@ -1273,12 +1267,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This code is not valid. Please ask for a new one.'**
   String get invite_invalid;
-
-  /// No description provided for @invite_full.
-  ///
-  /// In en, this message translates to:
-  /// **'Your shared apartment is full, nobody else can join.'**
-  String get invite_full;
 
   /// No description provided for @invited.
   ///

@@ -327,12 +327,11 @@ void main() {
       final wg = await ann.create(name, roles);
       final code = await ann.invite();
       await server.signUp('Bob');
-      Matcher refused(InviteRefusal why) => throwsA(why);
       for (final wrong in ['ABCDEFGH', '', wg, '../../x?y#z']) {
         await expectLater(
-            WgRepository.lookUp(wrong), refused(InviteRefusal.missing));
+            WgRepository.lookUp(wrong), throwsA(isA<InvalidInvite>()));
         await expectLater(
-            WgRepository.join(wrong), refused(InviteRefusal.missing));
+            WgRepository.join(wrong), throwsA(isA<InvalidInvite>()));
       }
       expect(await WgRepository.lookUp(code), name);
       expect(Session.current!.wgId, isNull);
@@ -343,11 +342,8 @@ void main() {
 
       await WgRepository.leave();
       expect(Session.current!.wgId, isNull);
-      final next = await ann.invite();
-      for (var i = 0; i < 3; i++) {
-        await (await server.other('P$i')).joinWith(next);
-      }
-      await expectLater(WgRepository.join(next), refused(InviteRefusal.full));
+      await expectLater(
+          WgRepository.join(code), throwsA(isA<InvalidInvite>()));
       expect(Session.current!.wgId, isNull);
     });
 
@@ -362,11 +358,10 @@ void main() {
       final second = await WgRepository.invite(renew: true);
       expect(second.code, isNot(first.code));
 
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 5; i++) {
         await (await server.other('P$i')).joinWith(second.code);
       }
-      await expectLater(
-          WgRepository.invite(), throwsA(InviteRefusal.full));
+      expect((await WgRepository.invite()).code, second.code);
     });
 
     test('a device that is wrong about the WG finds out', () async {

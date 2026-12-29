@@ -39,7 +39,7 @@ Afterwards nothing in the app or the pipeline uses Firebase.
 | Firestore | PocketBase | Change |
 |---|---|---|
 | Firebase Auth + `users/{uid}` | `users` | One record instead of two. `wg` is empty instead of `-1` when there is no WG |
-| `wgs/{id}`: name, count, maxMembers | `wgs` | Only what somebody with an invite code gets to see |
+| `wgs/{id}`: name, count, maxMembers | `wgs` | Only what somebody with an invite code gets to see. No limit on the number of people |
 | `wgs/{id}`: week, tasks, roles, algorithm | `wg_plans`, one per WG | New: split off, so outsiders can no longer read a WG's chores |
 | – | `invites`, at most one per WG | New: `code` lets others move in until `expires`. Only the server reads it |
 | `wgs/{id}/members/{uid}` | `members` | `user` is unique, and so is `wg` + `slot`. Replaces the `memberIDs` list |
@@ -68,8 +68,8 @@ transaction on the server.
 |---|---|
 | `POST /api/toban/wgs` | Creates a WG |
 | `POST /api/toban/invite` | Gives the WG's invite code, valid for a week; `renew` replaces it |
-| `POST /api/toban/invited` | Says the name of the WG that a code is for; or full or missing |
-| `POST /api/toban/join` | Takes the lowest free slot in the WG of a code; says joined, full or missing |
+| `POST /api/toban/invited` | Says the name of the WG that a code is for; or missing |
+| `POST /api/toban/join` | Takes the lowest free slot in the WG of a code; says joined or missing |
 | `POST /api/toban/leave` | Leaves, and deletes the WG when it is empty |
 | `POST /api/toban/ticks` | Changes only the ticks sent, so housemates don't overwrite each other |
 | `POST /api/toban/roles` | Saves roles. The app sends the old name of anything renamed, so its tick is kept |

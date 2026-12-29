@@ -2671,34 +2671,6 @@
         }
       }
     },
-    "Nobody else can join." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niemand kann mehr beitreten."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν μπορεί να μπει κανείς άλλος."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Больше никто не может вступить."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "其他人无法加入。"
-          }
-        }
-      }
-    },
     "Not saved" : {
       "localizations" : {
         "de" : {
@@ -4633,34 +4605,6 @@
         }
       }
     },
-    "This WG is full, you cannot join." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese WG ist voll, du kannst nicht beitreten."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Αυτή η ομάδα είναι γεμάτη, δεν μπορείτε να συμμετάσχετε."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Эта группа заполнена, вы не можете присоединиться."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该合租组已满，无法加入。"
-          }
-        }
-      }
-    },
     "This account is already linked to another toban account." : {
       "localizations" : {
         "de" : {
@@ -5807,34 +5751,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请查看您的身份验证器应用。"
-          }
-        }
-      }
-    },
-    "Your shared apartment is full." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine WG ist voll."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Το κοινό σας διαμέρισμα είναι γεμάτο."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ваше общежитие заполнено."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的合租公寓已满。"
           }
         }
       }

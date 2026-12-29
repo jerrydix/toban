@@ -118,9 +118,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get wg_use_template => 'Использовать шаблон заданий';
 
   @override
-  String get wg_full => 'Эта группа заполнена, вы не можете присоединиться.';
-
-  @override
   String get something_wrong => 'Что-то пошло не так. Попробуйте ещё раз.';
 
   @override
@@ -628,10 +625,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get invite_invalid => 'Этот код недействителен. Попросите новый.';
-
-  @override
-  String get invite_full =>
-      'Ваше общежитие заполнено, больше никто не может вступить.';
 
   @override
   String get invited =>

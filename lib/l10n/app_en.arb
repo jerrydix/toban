@@ -35,7 +35,6 @@
   "new_wg": "Create new shared apartment",
   "wg_name": "Name",
   "wg_use_template": "Use chores template",
-  "wg_full": "This WG is full, you cannot join.",
   "something_wrong": "Something went wrong. Please try again.",
   "no_connection": "No connection to the server.",
   "not_saved": "Not saved. Please check your connection and try again.",
@@ -259,7 +258,6 @@
   "invite_new_t": "Make a new code?",
   "invite_new_text": "The old code and its link then stop working.",
   "invite_invalid": "This code is not valid. Please ask for a new one.",
-  "invite_full": "Your shared apartment is full, nobody else can join.",
   "invited": "You have an invite to a shared apartment. Log in or sign up to join it.",
   "invited_app": "In the app, enter this code: {code}",
   "@invited_app": {

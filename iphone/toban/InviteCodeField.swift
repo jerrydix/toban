@@ -10,6 +10,8 @@ struct InviteCodeField: View {
     @Binding var code: String
     let submit: () -> Void
     @State private var isEditing = false
+    /// Boxes, and not bars, where there is more room than on a phone.
+    @ScaledMetric(relativeTo: .title2) private var widest = 400
 
     /// Where the next character goes. The last box once all are full.
     private var next: Int { min(code.count, Invite.codeLength - 1) }
@@ -25,6 +27,8 @@ struct InviteCodeField: View {
         }
         .accessibilityHidden(true)
         .overlay { HiddenField(code: $code, isEditing: $isEditing, submit: submit) }
+        .frame(maxWidth: widest)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func box(_ index: Int) -> some View {

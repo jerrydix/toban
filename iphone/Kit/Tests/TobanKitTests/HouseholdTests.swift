@@ -52,16 +52,14 @@ struct HouseholdTests {
         let second = try await ann.invite(renew: true)
 
         for wrong in [first.code, "", "ABCDEFGH", ann.account!.wgID!] {
-            await #expect(throws: Invite.Refusal.missing) { try await eve.apartment(for: wrong) }
-            await #expect(throws: Invite.Refusal.missing) { try await eve.join(with: wrong) }
+            await #expect(throws: Invite.Invalid.self) { try await eve.apartment(for: wrong) }
+            await #expect(throws: Invite.Invalid.self) { try await eve.join(with: wrong) }
         }
         #expect(try await eve.apartment(for: second.code) == hers.name)
         #expect(eve.account?.wgID == nil)
 
-        for name in ["B", "C", "D"] { try await server.person(name).join(with: second.code) }
-        await #expect(throws: Invite.Refusal.full) { try await eve.join(with: second.code) }
-        await #expect(throws: Invite.Refusal.full) { try await ann.invite() }
-        #expect(eve.account?.wgID == nil)
+        for name in ["B", "C", "D", "E", "F"] { try await server.person(name).join(with: second.code) }
+        #expect(try await ann.invite().code == second.code)
     }
 
     @Test(arguments: [

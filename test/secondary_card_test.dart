@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:chores/l10n/app_localizations.dart';
 import 'package:chores/l10n/app_localizations_en.dart';
 import 'package:chores/widgets/checklist.dart';
@@ -19,6 +21,7 @@ void main() {
 
   Future<void> pumpCard(
     WidgetTester tester, {
+    List<String> names = const ['Ann'],
     List<String> roles = const [],
     List<ChecklistItem> items = const [],
     bool householdHasChores = true,
@@ -35,13 +38,13 @@ void main() {
       home: Scaffold(
         body: SecondaryCard(
           data: SecondaryCardData(
-            titles: const ['Ann'],
-            ids: const ['ann'],
-            roles: [roles],
-            items: [items],
+            titles: names,
+            ids: names,
+            roles: [for (final _ in names) roles],
+            items: [for (final _ in names) items],
             householdHasChores: householdHasChores,
-            edgeInsets: const [EdgeInsets.all(10)],
-            widths: const [200],
+            edgeInsets: [for (final _ in names) const EdgeInsets.all(10)],
+            widths: [for (final _ in names) 200],
           ),
         ),
       ),
@@ -53,6 +56,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ChecklistPage), findsOneWidget);
   }
+
+  testWidgets('many housemates: a mouse gets to the last one', (tester) async {
+    await pumpCard(tester, names: ['Ann', 'Ben', 'Cleo', 'Dan', 'Eve', 'Fay']);
+    expect(find.text('Fay').hitTestable(), findsNothing);
+    await tester.drag(find.text('Ann'), const Offset(-1200, 0),
+        kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fay'));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.week_off('Fay')), findsOneWidget);
+  });
 
   testWidgets('somebody without a role has the week off', (tester) async {
     await pumpCard(tester);

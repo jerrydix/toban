@@ -129,11 +129,8 @@ class _WGSelectionState extends State<WGSelection> {
       }
       if (!mounted) return;
       await runWithSpinner(context, () => WgRepository.join(code));
-    } on InviteRefusal catch (refusal) {
-      showError(switch (refusal) {
-        InviteRefusal.full => loc.wg_full,
-        InviteRefusal.missing => loc.invite_invalid,
-      });
+    } on InvalidInvite {
+      showError(loc.invite_invalid);
     } catch (e) {
       debugPrint('Joining the WG failed: $e');
       showError(isUnreachable(e) ? loc.no_connection : loc.something_wrong);

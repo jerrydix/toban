@@ -179,7 +179,7 @@ function convert(old) {
     const roles = readRoles(wg);
     const week = Number.isInteger(wg.cw) && wg.cw >= 1 && wg.cw <= 53 ? wg.cw : null;
     wgs.push({
-      wg: { id: newId(id), name, count: list.length, maxMembers: wg.maxMembers ?? 4 },
+      wg: { id: newId(id), name, count: list.length },
       plan: {
         week: week ?? 1,
         ticks: readTicks(wg, roles, week !== null),

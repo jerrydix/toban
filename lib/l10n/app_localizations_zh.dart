@@ -117,9 +117,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wg_use_template => '使用家务模板';
 
   @override
-  String get wg_full => '该合租组已满，无法加入。';
-
-  @override
   String get something_wrong => '出了点问题，请重试。';
 
   @override
@@ -609,9 +606,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get invite_invalid => '此邀请码无效，请索取新的邀请码。';
-
-  @override
-  String get invite_full => '你的合租公寓已满，其他人无法加入。';
 
   @override
   String get invited => '你收到了合租公寓的邀请。请登录或注册后加入。';

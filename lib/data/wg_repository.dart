@@ -7,9 +7,10 @@ import '../utils/task_state.dart';
 import 'backend.dart';
 import 'session.dart';
 
-/// Why nobody can move in: the WG is full, or there is none for the code. The
-/// names are what the server calls it.
-enum InviteRefusal implements Exception { full, missing }
+/// There is no WG for a code: it is wrong, has run out or has been replaced.
+class InvalidInvite implements Exception {
+  const InvalidInvite();
+}
 
 /// What lets others move in with the user: a code to type, and a [link] with it.
 typedef Invite = ({String code, Uri link, DateTime expires});
@@ -99,33 +100,31 @@ class WgRepository {
   }
 
   /// What lets others move in with the user. The same for all housemates, until
-  /// [renew] replaces it or nobody has asked for it for a week. Throws an
-  /// [InviteRefusal], like the next two.
-  static Future<Invite> invite({bool renew = false}) =>
-      _withInvite('invite', {'renew': renew}, (answer) {
-        final code = answer['code'] as String;
-        return (
-          code: code,
-          link: pb.buildURL('/join/$code'),
-          expires: DateTime.parse(answer['expires'] as String).toLocal(),
-        );
-      });
+  /// [renew] replaces it or nobody has asked for it for a week.
+  static Future<Invite> invite({bool renew = false}) async {
+    final answer = await _call('invite', {'renew': renew});
+    final code = answer['code'] as String;
+    return (
+      code: code,
+      link: pb.buildURL('/join/$code'),
+      expires: DateTime.parse(answer['expires'] as String).toLocal(),
+    );
+  }
 
-  /// The name of the WG that [code] is for.
-  static Future<String> lookUp(String code) =>
-      _withInvite('invited', {'code': code}, (answer) => answer['name'] as String);
+  /// The name of the WG that [code] is for. Throws [InvalidInvite] if there is
+  /// none, like [join].
+  static Future<String> lookUp(String code) async =>
+      (await _withCode('invited', code))['name'] as String;
 
-  static Future<void> join(String code) => _withInvite('join', {'code': code},
-      (answer) => Session.movedTo(answer['id'] as String));
+  static Future<void> join(String code) async =>
+      Session.movedTo((await _withCode('join', code))['id'] as String);
 
-  static Future<T> _withInvite<T>(String path, Map<String, dynamic> body,
-      T Function(Map<String, dynamic> answer) read) async {
+  static Future<Map<String, dynamic>> _withCode(
+      String path, String code) async {
     try {
-      return read(await _call(path, body));
+      return await _call(path, {'code': code});
     } on ClientException catch (e) {
-      final refusal =
-          InviteRefusal.values.asNameMap()[e.response['result']];
-      if (refusal != null) throw refusal;
+      if (e.response['result'] == 'missing') throw const InvalidInvite();
       rethrow;
     }
   }

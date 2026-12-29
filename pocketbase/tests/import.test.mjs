@@ -171,7 +171,7 @@ describe('a WG', () => {
       + '2 of the accounts only sign in by email and need a new password.');
     const id = newId(wgId('Flat'));
     const { body } = await server.admin.get('wgs', id);
-    assert.deepEqual([body.name, body.count, body.maxMembers], ['Flat', 2, 4]);
+    assert.deepEqual([body.name, body.count], ['Flat', 2]);
     assert.deepEqual(await names(server, wgId('Flat')), [['Ann', 0, true], ['Ben', 1, true]]);
     assert.equal((await userOf(server, 'Ann')).wg, id);
 
@@ -218,7 +218,7 @@ describe('a WG', () => {
     } } }));
     const id = newId(wgId('Flat'));
     const { body } = await server.admin.get('wgs', id);
-    assert.deepEqual([body.count, body.maxMembers], [2, 4]);
+    assert.equal(body.count, 2);
     const plan = await server.plan(id);
     assert.deepEqual([plan.week, plan.ticks, plan.roles, plan.algorithm, plan.noRepeatWindow],
       [1, {}, [], 'rotating', 1]);

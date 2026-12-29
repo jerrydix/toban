@@ -94,10 +94,9 @@ describe('wgs', () => {
   });
   it('nobody creates, changes or deletes one directly, not even a member', async () => {
     for (const user of [alice, carol, dave, server.anonymous]) {
-      refused(await user.add('wgs', { name: 'Mine', count: 1, maxMembers: 99 }));
+      refused(await user.add('wgs', { name: 'Mine', count: 1 }));
       refused(await user.edit('wgs', wg, { name: 'Renamed' }));
       refused(await user.edit('wgs', wg, { count: 0 }));
-      refused(await user.edit('wgs', wg, { maxMembers: 99 }));
       refused(await user.remove('wgs', wg));
     }
   });

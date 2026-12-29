@@ -118,9 +118,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get wg_use_template => 'Aufgabenvorlage verwenden';
 
   @override
-  String get wg_full => 'Diese WG ist voll, du kannst nicht beitreten.';
-
-  @override
   String get something_wrong =>
       'Etwas ist schiefgelaufen. Bitte versuche es erneut.';
 
@@ -636,9 +633,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get invite_invalid =>
       'Dieser Code ist nicht gültig. Bitte frag nach einem neuen.';
-
-  @override
-  String get invite_full => 'Deine WG ist voll, niemand kann mehr beitreten.';
 
   @override
   String get invited =>

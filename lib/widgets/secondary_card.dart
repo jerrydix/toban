@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:animations/animations.dart';
 import '../app_router.dart';
@@ -40,9 +42,15 @@ class _SecondaryCardState extends State<SecondaryCard> {
         children: cards,
       );
     }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(children: cards),
+    return ScrollConfiguration(
+      // A mouse could otherwise not get to the last ones: its wheel only
+      // scrolls up and down.
+      behavior: ScrollConfiguration.of(context)
+          .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: cards),
+      ),
     );
   }
 

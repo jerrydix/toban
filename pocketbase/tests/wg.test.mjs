@@ -21,7 +21,7 @@ describe('create', () => {
       { name: '  Sunny flat ', week: WEEK, roles: ROLES });
     assert.equal(status, 200);
     const wg = (await server.admin.get('wgs', body.id)).body;
-    assert.deepEqual([wg.name, wg.count, wg.maxMembers], ['Sunny flat', 1, 4]);
+    assert.deepEqual([wg.name, wg.count], ['Sunny flat', 1]);
     const plan = await server.plan(body.id);
     assert.deepEqual(plan.ticks,
       { Kitchen: { Dishes: false, Stove: false }, Bathroom: { Sink: false } });
@@ -154,41 +154,33 @@ describe('invite', () => {
     assert.equal((await b.call('join', { code })).body.result, 'missing');
     assert.notEqual(await inviteOf(a), code);
   });
-  it('there is none for a full WG, and none without a WG', async () => {
-    const [a, b, c, d, late] = await people(5);
-    await household(a, b, c);
-    const code = await inviteOf(a);
-    await d.call('join', { code });
-    assert.deepEqual(await a.call('invite'), { status: 409, body: { result: 'full' } });
-    assert.deepEqual(await late.call('invited', { code }),
-      { status: 409, body: { result: 'full' } });
-    assert.deepEqual(await late.call('invite'), { status: 409, body: { result: 'no_wg' } });
+  it('there is none without a WG', async () => {
+    const [a] = await people(1);
+    assert.deepEqual(await a.call('invite'), { status: 409, body: { result: 'no_wg' } });
   });
 });
 
 describe('join and leave', () => {
-  it('fills the slots in order, then says full', async () => {
-    const [a, b, c, d, late] = await people(5);
+  it('fills the slots in order', async () => {
+    const [a, ...rest] = await people(4);
     const wg = await household(a);
     const code = await inviteOf(a);
-    for (const user of [b, c, d]) {
+    for (const user of rest) {
       assert.deepEqual(await user.call('join', { code }),
         { status: 200, body: { result: 'joined', id: wg } });
     }
     assert.deepEqual(await slots(wg), [0, 1, 2, 3]);
-    assert.deepEqual(await late.call('join', { code }),
-      { status: 409, body: { result: 'full' } });
-    assert.equal(await wgOf(late), '');
   });
-  it('ten people at once: three get in, each with their own slot', async () => {
+  it('ten people at once all get in, each with their own slot', async () => {
     const [owner, ...rest] = await people(11);
     const wg = await household(owner);
     const code = await inviteOf(owner);
     const answers = await Promise.all(rest.map((u) => u.call('join', { code })));
-    assert.equal(answers.filter((a) => a.body.result === 'joined').length, 3);
-    assert.equal(answers.filter((a) => a.body.result === 'full').length, 7);
-    assert.deepEqual(await slots(wg), [0, 1, 2, 3]);
-    assert.equal(await count(wg), 4);
+    assert.deepEqual(answers.map((a) => a.body.result), rest.map(() => 'joined'));
+    assert.deepEqual(await slots(wg), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert.equal(await count(wg), 11);
+    // There is always room for one more.
+    assert.equal(await inviteOf(owner), code);
   });
   it('the same person joining five times at once takes one slot', async () => {
     const [a, b] = await people(2);

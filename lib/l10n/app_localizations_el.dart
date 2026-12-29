@@ -119,10 +119,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get wg_use_template => 'Χρήση προτύπου καθηκόντων';
 
   @override
-  String get wg_full =>
-      'Αυτή η ομάδα είναι γεμάτη, δεν μπορείτε να συμμετάσχετε.';
-
-  @override
   String get something_wrong => 'Κάτι πήγε στραβά. Δοκίμασε ξανά.';
 
   @override
@@ -633,10 +629,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get invite_invalid => 'Αυτός ο κωδικός δεν ισχύει. Ζήτησε έναν νέο.';
-
-  @override
-  String get invite_full =>
-      'Το κοινό σας διαμέρισμα είναι γεμάτο, δεν μπορεί να μπει κανείς άλλος.';
 
   @override
   String get invited =>
